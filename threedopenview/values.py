@@ -60,3 +60,25 @@ def quote_for_command(text: str) -> str:
     if text and not any(c in text for c in " \t#'\"\\;"):
         return text
     return "'" + text.replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+
+def parse_numbers(text: str, n: int | None = None) -> list[float]:
+    vals = [float(v) for v in text.replace(";", ",").split(",") if v.strip()]
+    if n is not None and len(vals) != n:
+        raise ValueError(f"expected {n} numbers, got {len(vals)}")
+    return vals
+
+
+def parse_direction(text: str) -> list[float]:
+    t = text.strip().upper().replace(" ", "")
+    if t and all(c in "+-XYZ" for c in t):
+        vec, sign = [0.0, 0.0, 0.0], 1.0
+        for c in t:
+            if c in "+-":
+                sign = 1.0 if c == "+" else -1.0
+            else:
+                vec["XYZ".index(c)] = sign
+                sign = 1.0
+        if any(vec):
+            return vec
+    return parse_numbers(text, 3)

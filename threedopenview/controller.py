@@ -20,6 +20,7 @@ from . import catalogue
 from . import engine as eng
 from .controls import UNSET, Text
 from .values import format_value, quote_for_command
+from .values import parse_direction, parse_numbers  # noqa: F401 (moved)
 
 # CLI-only settings that act live in 3dOpenView, by kind.
 CAMERA_KEYS = ("--camera-position", "--camera-focal-point", "--camera-view-up",
@@ -75,28 +76,6 @@ def _same(a, b) -> bool:
         except (TypeError, ValueError):
             return False
     return a == b
-
-
-def parse_numbers(text: str, n: int | None = None) -> list[float]:
-    vals = [float(v) for v in text.replace(";", ",").split(",") if v.strip()]
-    if n is not None and len(vals) != n:
-        raise ValueError(f"expected {n} numbers, got {len(vals)}")
-    return vals
-
-
-def parse_direction(text: str) -> list[float]:
-    t = text.strip().upper().replace(" ", "")
-    if t and all(c in "+-XYZ" for c in t):
-        vec, sign = [0.0, 0.0, 0.0], 1.0
-        for c in t:
-            if c in "+-":
-                sign = 1.0 if c == "+" else -1.0
-            else:
-                vec["XYZ".index(c)] = sign
-                sign = 1.0
-        if any(vec):
-            return vec
-    return parse_numbers(text, 3)
 
 
 def resolve_input(name: str, also: str | None = None) -> str:
@@ -498,6 +477,14 @@ class Controller(QObject):
                 cam.elevation(float(c["--camera-elevation-angle"]))
             cam.set_current_as_default()
         self.vp.run(op)
+
+    def set_view(self, name: str):
+        """Turn the camera to a named side (front, top, isometric …) and fit the model."""
+        from .render import apply_view
+        if not self.engine or not self.vp.current_files:
+            return
+        up = parse_direction(self.vp.up or "+Z")
+        self.vp.run(lambda: apply_view(self.engine.window.camera, name, up))
 
     def reset_view(self):
         if self.camera_settings_active():

@@ -1,0 +1,10 @@
+libf3d 4.0.1 (/home/rajiv/build/f3d-check/f3d-build/f3d/__init__.py) — F3D master 4faa5d2 (2026-12-02), local build, VTK 9.7.2
+BUG horizontal_orbit: render after the drag vs. same camera set by API
+BUG unset_model_color: after options.reset vs. never set
+BUG unset_orthographic: after options.reset vs. never set
+OK  normal_glyphs_with_grid: set while running vs. set before loading
+BUG grid_absolute_off: absolute on → off vs. never on
+BUG up_direction_reset_camera: changed + reset_to_bounds vs. set before load
+CRASH binding_docs_before_first_render: exit -11; (no output)
+CRASH enum_domain: exit 1; MemoryError: std::bad_alloc
+BUG setter_validation: model.color.opacity=2.0 accepted; render.effect.antialiasing.mode='nonsense' accepted

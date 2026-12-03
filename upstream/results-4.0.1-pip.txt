@@ -1,0 +1,10 @@
+libf3d 4.0.1 (/home/rajiv/Documents/3dOpenView/.venv/lib/python3.14/site-packages/f3d/__init__.py)
+BUG horizontal_orbit: render after the drag vs. same camera set by API
+BUG unset_model_color: after options.reset vs. never set
+BUG unset_orthographic: after options.reset vs. never set
+OK  normal_glyphs_with_grid: set while running vs. set before loading
+BUG grid_absolute_off: absolute on → off vs. never on
+BUG up_direction_reset_camera: changed + reset_to_bounds vs. set before load
+CRASH binding_docs_before_first_render: exit -11; (no output)
+CRASH enum_domain: exit 1; MemoryError: std::bad_alloc
+BUG setter_validation: model.color.opacity=2.0 accepted; render.effect.antialiasing.mode='nonsense' accepted

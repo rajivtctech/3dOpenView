@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Document | SPEC.md |
-| Revision | 1.5 — M3 results folded in (2026-12-03) |
+| Revision | 1.6 — M4 results folded in (2026-12-03) |
 | Date | 2026-12-03 |
 | Author | Rajiv Tyagi, T&C Technology |
 | Licence of the product | GNU GPL v3.0 or later |
@@ -168,6 +168,13 @@ where F3D's docs are unclear, to be confirmed against an f3d 4.x program: a JSON
 an option with an implicit value means that value (`"anti-aliasing": true` = fxaa, as in
 F3D's own example); a glob without '/' is matched against the file name (decided at M3).
 
+Named camera views are defined from the model's up direction so that **front is F3D's own
+initial view** (`f3d --up=+Z` looks along +Y, `--up=+Y` along −Z); back/left/right/top/
+bottom follow, and isometric looks from front-right-top. A turntable swings the camera
+around the model's up axis (not the camera's view-up, which tilts in isometric views) — the
+model spins on its base (decided at M4). Batch images use the main window's current look;
+per-file things (Up, file name text, camera) are set per model.
+
 ### 5.3 Help catalogue
 
 `threedopenview/help/en/<panel>.toml`: per setting — label, one-line tip, level, group, and
@@ -200,7 +207,10 @@ a nested event loop mid-frame and re-enter F3D, corrupting the view (found at M2
 ### 5.7 Known libf3d 4.0.1 behaviours and how 3dOpenView handles them
 
 Found by the M0 spike and the M2 visual check (`tools/visual_check.py`); to be reported to
-F3D (with your approval) and dropped when fixed upstream.
+F3D (with your approval) and dropped when fixed upstream. Plain-libf3d reproducers are in
+`upstream/f3d_checks.py`; `upstream/FINDINGS.md` gives each one's status against F3D master
+(checked 2026-12-03 at master 4faa5d2: every bug below is still present there). F3D's AI
+policy means reports are written and filed by Rajiv, not by an AI tool.
 
 | Behaviour | Handling |
 |---|---|
@@ -208,10 +218,11 @@ F3D (with your approval) and dropped when fixed upstream.
 | External context draws a transparent background. | Qt framebuffer texture format GL_RGB8 (M0). |
 | Unsetting an optional model option (colour, opacity, material …) leaves the last value on screen. | Reload the file, keeping the user's camera. |
 | Unsetting `scene.camera.orthographic` leaves the camera orthographic. | Draw one frame with `false`, then unset (`engine.UNSET_VIA`). |
-| With the grid on, live changes to normal glyphs do not show. | Reload, keeping the camera (`engine.RELOAD_TO_APPLY`). |
+| With the grid on, live changes to normal glyphs do not show (seen in our Qt-hosted view; not reproduced in plain offscreen libf3d). | Reload, keeping the camera (`engine.RELOAD_TO_APPLY`). |
 | Changing `scene.up_direction` with `reset_to_bounds()` keeps the old view direction. | Up changes reload the file with F3D's own initial camera, as `f3d --up=… file`. |
 | `render.grid.absolute` cannot be switched back off in a running engine (not even by a reload). | Known issue; small effect (grid stays at the origin). Upstream report. |
-| Documenting some key bindings (e.g. `Y`) with an empty scene segfaults. | Shortcut list only offered once a model is loaded. |
+| Documenting key bindings before the engine's first render segfaults (narrowed down at M4; after any render it works). | Shortcut list only offered once a model is loaded. |
+| `get_enum_domain()` raises `std::bad_alloc` (Python binding). | Enum values come from F3D's documentation (`tools/gen_catalogue.py`). |
 | `ui.filename_info` is empty unless the host fills it (the f3d program does). | Filled with the file name on load; user text kept; not written into the command. |
 | A forced reader that cannot read the file raises on load and leaves an empty scene. | Force reader limited to the reader names of this build; load errors and empty loads reported. |
 | The PyPI build has no Raytracing module. | `render.raytracing.*` shown greyed out with the reason. |
@@ -222,6 +233,11 @@ F3D (with your approval) and dropped when fixed upstream.
 Opening a file and batch rendering run off the UI thread. Target: UI never frozen for
 more than 100 ms by our code; a large model may take as long as F3D takes, with a
 progress indicator and Cancel.
+
+*Status at M4:* met for rendering to files: Save Image and Batch Render run in a separate
+worker process (`3dopenview --batch-worker JOB`) with its own offscreen F3D engine, report
+progress line by line, and Cancel ends the process (a half-written image never keeps its
+real name: `.part` then rename, leftovers removed). The on-screen view is not touched.
 
 *Status at M2:* not met yet for loading. libf3d loads inside `paintGL` on the GUI thread
 (it needs the GL context, §5.5), so a large model freezes the window while it loads. Open
@@ -266,7 +282,7 @@ or quotation, so the costing-sheet rule is waived (as for Sherpa and DigiPotLab)
 | M1 | App shell, option catalogue generator, help catalogue + coverage test, level selector. | Every F3D option listed with help; tests green. **DONE 2026-12-03** — 151 settings (11 Basic / 57 Standard / 83 Expert), 33 tests green. |
 | M2 | Open files, settings panels F-3 live, info and log panes. | Changing any control changes the viewport. **DONE 2026-12-03** — `tools/visual_check.py` on Wayland: 79 of 98 options change the view; the other 19 are listed with the reason (13 have no still-picture effect, e.g. mouse behaviour; 3 need data the test models lack; 3 need a module the PyPI build lacks). Live CLI-only settings (camera, animation time, frame rate, watch, plugins, file groups, info actions) covered by unit tests; 77 tests green. |
 | M3 | Command bar both ways (F-4), config files (F-5), presets (F-8). | Round-trip tests: GUI → command → GUI identical. **DONE 2026-12-03** — round trip identical (command, every engine value, CLI-only state) for each of the 151 settings on its own (except `--load-plugins`, which needs a real plugin; -D/-R are understood only in pasted commands) and for a combined state; settings file save → reset → load identical. Settings menu: load/save/edit settings files, where f3d looks, 3 built-in presets + own presets. 252 tests green. |
-| M4 | Render to image (F-6), batch + turntable (F-7). | 50-model batch completes, cancellable. |
+| M4 | Render to image (F-6), batch + turntable (F-7). | 50-model batch completes, cancellable. **DONE 2026-12-03** — 50-model batch (4 formats) completes in 3.6 s at 200×150 with progress for every model; cancel after 3 models stops within 3 s, no partial images (`tests/test_batch.py`). File → Save Image (any size up to 16384 px, current camera or front/back/left/right/top/bottom/isometric, transparent background) and File → Batch Render (folder or list, per-file or forced Up, turntable N images around the model's up axis, skip existing); View → Camera views for the live view. 268 tests green. |
 | M5 | Welcome, help, shortcuts sheet, self-test, packaging, CI release builds. | Clean install on Windows 11 VM and Linux. |
 | M6 | User Guide complete, v1.0 release. | Guide covers every panel and option. |
 

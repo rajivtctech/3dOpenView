@@ -6,6 +6,9 @@ from PySide6.QtCore import QSettings
 from threedopenview import catalogue
 from threedopenview.app import MainWindow, setting_help_html
 
+from pathlib import Path
+DATA = Path(__file__).parent / "data"
+
 
 @pytest.fixture
 def win(qapp, tmp_path):
@@ -139,3 +142,65 @@ def test_config_editor_saves_and_reloads(win, tmp_path):
     assert [b.to_json() for b in ed2.blocks] == [
         {"options": {"grid": True}},
         {"match-type": "glob", "match": "*.stl", "options": {"edges": True}}]
+
+
+def _live(win, qapp, model="lblock.stl"):
+    """Show the window so the real F3D engine starts, and open a model."""
+    win.show()
+    for _ in range(5):
+        qapp.processEvents()
+    win.viewport.grabFramebuffer()
+    win.open_files([str(DATA / model)])
+    for _ in range(5):
+        qapp.processEvents()
+    win.viewport.grabFramebuffer()
+
+
+def _wait_runner(qapp, runner, msecs=120000):
+    import time
+    end = time.monotonic() + msecs / 1000
+    while runner.running and time.monotonic() < end:
+        qapp.processEvents()
+        runner.proc and runner.proc.waitForReadyRead(50)
+    qapp.processEvents()
+
+
+def test_render_dialogs_build(win, qapp, tmp_path):
+    from threedopenview.render_ui import BatchDialog, SaveImageDialog
+    _live(win, qapp)
+    d = SaveImageDialog(win)
+    d.path.setText(str(tmp_path / "x.png"))
+    job = d.job()
+    assert job["view"] == "camera" and job["camera"]["view_angle"] > 0
+    assert job["items"][0]["files"] == [str(DATA / "lblock.stl")]
+    assert "scene.up_direction" not in job["options"] and job["up"] == "+Z"
+    b = BatchDialog(win)
+    b.add_paths([str(DATA)])
+    assert len(b.models()) >= 4
+    b.turntable.setChecked(True)
+    assert b.job()["turntable"] == 36 and b.job()["view"] == "isometric"
+
+
+def test_save_image_through_worker(win, qapp, tmp_path):
+    from PySide6.QtGui import QImage
+    from threedopenview.render_ui import SaveImageDialog
+    _live(win, qapp)
+    d = SaveImageDialog(win)
+    d.path.setText(str(tmp_path / "shot"))
+    d.size_row.w.setValue(300)
+    d.size_row.h.setValue(200)
+    d.accept()
+    _wait_runner(qapp, win.render_runner)
+    img = QImage(str(tmp_path / "shot.png"))
+    assert (img.width(), img.height()) == (300, 200)
+
+
+def test_set_view_turns_the_live_camera(win, qapp):
+    _live(win, qapp)
+    cam = win.viewport.engine.window.camera
+    win.ctl.set_view("top")
+    for _ in range(10):
+        qapp.processEvents()
+    win.viewport.grabFramebuffer()   # runs the deferred camera change
+    fp, pos = cam.focal_point, cam.position
+    assert pos[2] > fp[2] and abs(pos[0] - fp[0]) < 1e-6 and abs(pos[1] - fp[1]) < 1e-6

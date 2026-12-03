@@ -547,6 +547,15 @@ class MainWindow(QMainWindow):
         act_reload.triggered.connect(self.viewport.reload)
         m_file.addAction(act_reload)
         m_file.addSeparator()
+        act_img = QAction("Save &Image…", self)
+        act_img.setShortcut("Ctrl+E")
+        act_img.triggered.connect(self.save_image_dialog)
+        m_file.addAction(act_img)
+        act_batch = QAction("&Batch Render…", self)
+        act_batch.setShortcut("Ctrl+B")
+        act_batch.triggered.connect(self.batch_dialog)
+        m_file.addAction(act_batch)
+        m_file.addSeparator()
         act_quit = QAction("&Quit", self)
         act_quit.setShortcut(QKeySequence.StandardKey.Quit)
         act_quit.triggered.connect(self.close)
@@ -562,6 +571,11 @@ class MainWindow(QMainWindow):
             self.level_actions.addAction(a)
             m_level.addAction(a)
         m_view.addAction(self.act_reset)
+        from .render import VIEW_LABELS, VIEWS
+        m_cam = m_view.addMenu("&Camera")
+        for v in VIEWS:
+            a = m_cam.addAction(VIEW_LABELS[v])
+            a.triggered.connect(lambda _=False, v=v: self.ctl.set_view(v))
         m_view.addSeparator()
         m_view.addAction(self.dock.toggleViewAction())
         m_view.addAction(self.info_dock.toggleViewAction())
@@ -605,6 +619,42 @@ class MainWindow(QMainWindow):
         self.levelChanged.emit(level)
 
     # --- files ---------------------------------------------------------------------------
+    # --- rendering to files (SPEC F-6, F-7) ------------------------------------------------
+    def save_image_dialog(self):
+        if not self.viewport.current_files:
+            QMessageBox.information(self, "Save Image", "Open a model first.")
+            return
+        from .render_ui import SaveImageDialog
+        SaveImageDialog(self).exec()
+
+    def batch_dialog(self):
+        from .render_ui import BatchDialog
+        if getattr(self, "_batch", None) is None:
+            self._batch = BatchDialog(self)
+        if not self._batch.models() and self.viewport.current_files:
+            self._batch.add_paths(list(self.viewport.current_files))
+        self._batch.show()
+        self._batch.raise_()
+
+    def start_render(self, job: dict, label: str):
+        from .render_ui import RenderRunner
+        if getattr(self, "render_runner", None) is None:
+            self.render_runner = RenderRunner(self)
+            self.render_runner.finished.connect(self._render_finished)
+        if self.render_runner.running:
+            self.statusBar().showMessage("Still saving the previous image…", 4000)
+            return
+        self.statusBar().showMessage(f"{label}…")
+        self.render_runner.start(job)
+
+    def _render_finished(self, s: dict):
+        if s["errors"]:
+            QMessageBox.warning(self, "Save Image", "The image was not saved:\n\n"
+                                + "\n".join(e for _, e in s["errors"]))
+            self.statusBar().clearMessage()
+        elif s["outputs"]:
+            self.statusBar().showMessage(f"Saved {s['outputs'][0]}", 8000)
+
     def _extensions(self) -> set[str]:
         exts = set()
         for r in f3d.Engine.get_readers_info():
@@ -805,7 +855,11 @@ def main(argv=None) -> int:
     ap.add_argument("files", nargs="*", help="model files or folders to open")
     ap.add_argument("--level", choices=catalogue.LEVELS, help="settings level to start at")
     ap.add_argument("--version", action="store_true", help="print versions and exit")
+    ap.add_argument("--batch-worker", metavar="JOB", help=argparse.SUPPRESS)
     args = ap.parse_args(argv)
+    if args.batch_worker:          # internal: render a job without any window (SPEC F-7)
+        from .render import worker_main
+        return worker_main(args.batch_worker)
     if args.version:
         print(f"3dOpenView {__version__} (F3D {f3d.__version__}, "
               f"Python {sys.version.split()[0]})")
