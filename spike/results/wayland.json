@@ -1,0 +1,48 @@
+{
+  "python": "3.14.4",
+  "os": "Linux-7.0.0-44-generic-x86_64-with-glibc2.43",
+  "f3d": "4.0.1",
+  "qt": "6.12.1",
+  "qt_platform": "wayland",
+  "gl_version": "4.6",
+  "profile": "CoreProfile",
+  "gles": false,
+  "renderer": "Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2)",
+  "vendor": "Intel",
+  "model_coverage": 0.332,
+  "background_rgba": [
+    51,
+    51,
+    51,
+    255
+  ],
+  "cam_start": [
+    20.0,
+    15.0,
+    127.6453
+  ],
+  "cam_after_qt_drag": [
+    -52.407,
+    15.0,
+    101.2913
+  ],
+  "orbit_silhouette_change": 0.085,
+  "cam_after_wheel": [
+    -39.8405,
+    15.0,
+    86.3152
+  ],
+  "edges_before_after_E": [
+    false,
+    true
+  ],
+  "checks": {
+    "model_visible": true,
+    "background_is_opaque_f3d_grey": true,
+    "qt_drag_orbits_camera": true,
+    "qt_drag_changes_picture": true,
+    "qt_wheel_zooms": true,
+    "qt_key_E_toggles_edges": true
+  },
+  "pass": true
+}

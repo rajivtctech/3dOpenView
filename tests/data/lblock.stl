@@ -1,0 +1,254 @@
+solid lblock
+ facet normal 0 0 0
+  outer loop
+   vertex 0 0 0
+   vertex 0 0 10
+   vertex 0 10 10
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 0 0 0
+   vertex 0 10 10
+   vertex 0 10 0
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 40 0 0
+   vertex 40 10 0
+   vertex 40 10 10
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 40 0 0
+   vertex 40 10 10
+   vertex 40 0 10
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 0 0 0
+   vertex 40 0 0
+   vertex 40 0 10
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 0 0 0
+   vertex 40 0 10
+   vertex 0 0 10
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 0 10 0
+   vertex 0 10 10
+   vertex 40 10 10
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 0 10 0
+   vertex 40 10 10
+   vertex 40 10 0
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 0 0 0
+   vertex 0 10 0
+   vertex 40 10 0
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 0 0 0
+   vertex 40 10 0
+   vertex 40 0 0
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 0 0 10
+   vertex 40 0 10
+   vertex 40 10 10
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 0 0 10
+   vertex 40 10 10
+   vertex 0 10 10
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 0 0 10
+   vertex 0 0 30
+   vertex 0 10 30
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 0 0 10
+   vertex 0 10 30
+   vertex 0 10 10
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 10 0 10
+   vertex 10 10 10
+   vertex 10 10 30
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 10 0 10
+   vertex 10 10 30
+   vertex 10 0 30
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 0 0 10
+   vertex 10 0 10
+   vertex 10 0 30
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 0 0 10
+   vertex 10 0 30
+   vertex 0 0 30
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 0 10 10
+   vertex 0 10 30
+   vertex 10 10 30
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 0 10 10
+   vertex 10 10 30
+   vertex 10 10 10
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 0 0 10
+   vertex 0 10 10
+   vertex 10 10 10
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 0 0 10
+   vertex 10 10 10
+   vertex 10 0 10
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 0 0 30
+   vertex 10 0 30
+   vertex 10 10 30
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 0 0 30
+   vertex 10 10 30
+   vertex 0 10 30
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 30 0 10
+   vertex 30 0 16
+   vertex 30 30 16
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 30 0 10
+   vertex 30 30 16
+   vertex 30 30 10
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 36 0 10
+   vertex 36 30 10
+   vertex 36 30 16
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 36 0 10
+   vertex 36 30 16
+   vertex 36 0 16
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 30 0 10
+   vertex 36 0 10
+   vertex 36 0 16
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 30 0 10
+   vertex 36 0 16
+   vertex 30 0 16
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 30 30 10
+   vertex 30 30 16
+   vertex 36 30 16
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 30 30 10
+   vertex 36 30 16
+   vertex 36 30 10
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 30 0 10
+   vertex 30 30 10
+   vertex 36 30 10
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 30 0 10
+   vertex 36 30 10
+   vertex 36 0 10
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 30 0 16
+   vertex 36 0 16
+   vertex 36 30 16
+  endloop
+ endfacet
+ facet normal 0 0 0
+  outer loop
+   vertex 30 0 16
+   vertex 36 30 16
+   vertex 30 30 16
+  endloop
+ endfacet
+endsolid lblock
