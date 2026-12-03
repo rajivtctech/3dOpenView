@@ -63,9 +63,9 @@ def test_help_html_has_cli_engine_name_and_attribution():
     assert "fxaa" in h and "BSD-3-Clause" in h
 
 
-def test_command_bar_shows_up_direction(win):
-    win.up_box.setCurrentIndex(win.up_box.findData("+Y"))
-    assert win.command_bar.edit.text() == "f3d --up=+Y"
+def test_command_bar_without_engine_is_plain_f3d(win):
+    # offscreen Qt has no OpenGL: the window still builds and shows a valid command
+    assert win.command_bar.edit.text() == "f3d"
 
 
 def test_markdown_subset():
@@ -73,3 +73,13 @@ def test_markdown_subset():
     h = md_to_html("Intro.\n\n- One `a`\n- Two _b_\n\nSee [docs](x.md). snake_case_name")
     assert "<ul><li>One <code>a</code></li><li>Two <i>b</i></li></ul>" in h
     assert "See docs." in h and "snake_case_name" in h
+
+
+def test_tips_shown_verbatim_and_numbers_get_spin_boxes(win):
+    from PySide6.QtWidgets import QLabel
+    from threedopenview.controls import NumberEditor
+    win.set_level("expert")
+    row = win.browser.row("render.grid.absolute")
+    tips = [lb.text() for lb in row.findChildren(QLabel)]
+    assert row.setting.tip in tips and not any("&#" in t for t in tips)
+    assert isinstance(win.browser.row("render.grid.subdivisions").editor, NumberEditor)

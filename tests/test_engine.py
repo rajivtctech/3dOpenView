@@ -26,3 +26,16 @@ def test_validate_enum_and_range():
 
 def test_version_supported():
     assert engine.check_version() is None
+
+
+@pytest.mark.parametrize("name,value", [("ui.scene_hierarchy.max_width", 0.5),
+                                        ("render.show_edges", 1),
+                                        ("model.color.opacity", "half")])
+def test_validate_rejects_wrong_type(name, value):
+    with pytest.raises(engine.InvalidValue):
+        engine.validate(name, value)
+
+
+def test_validate_coerces_integral_float_for_int():
+    assert engine.validate("render.grid.subdivisions", 4.0) == 4
+    assert isinstance(engine.validate("model.color.opacity", 1), float)

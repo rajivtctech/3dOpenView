@@ -11,6 +11,7 @@ from PySide6.QtGui import QGuiApplication, QOpenGLContext, QSurfaceFormat
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 
 from . import engine as eng
+from . import modelinfo
 
 I = f3d.Interactor
 
@@ -58,8 +59,10 @@ class F3DViewport(QOpenGLWidget):
 
     engineReady = Signal()
     engineFailed = Signal(str)
-    fileLoaded = Signal(str)
-    loadFailed = Signal(str, str)  # path, message
+    fileLoaded = Signal(str)        # first file of the group
+    loadFailed = Signal(str, str)   # path, message
+    infoReady = Signal(object)      # modelinfo.ModelInfo after each load
+    interacted = Signal()           # a key/mouse action may have changed options
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -67,11 +70,16 @@ class F3DViewport(QOpenGLWidget):
         self.init_error: str | None = None
         self.gl_info: dict = {}
         self.current_file: str | None = None
+        self.current_files: list[str] = []
+        self.managed_filename_info = ""   # what we put in ui.filename_info on load
+        self.info: modelinfo.ModelInfo | None = None
         self.up = "+Z"
         self._pending: str | None = None
         self._last = time.monotonic()
         self._last_cam_pos = None
         self._ops: list = []  # engine work deferred to paintGL (see _defer)
+        self._post: list = []
+        self._quiet_start = False  # engine work to run after the next rendered frame
         # No alpha channel in the widget framebuffer: VTK leaves background alpha at 0,
         # which Qt would otherwise composite as transparent (M0 problem 2).
         self.setTextureFormat(GL_RGB8)
@@ -91,36 +99,90 @@ class F3DViewport(QOpenGLWidget):
         self._ops.append(op)
         self.update()
 
-    def load(self, path: str, up: str | None = None) -> None:
-        """Open a model file. Before the GL context exists the request is queued."""
-        self.up = up or eng.default_up(path)
-        self._pending = path
+    @staticmethod
+    def _emit_later(signal, *args) -> None:
+        """Deliver a signal after the current GL callback returns. Handlers may open
+        dialogs; a modal dialog's event loop running inside paintGL/initializeGL would
+        re-enter F3D mid-frame and corrupt VTK's cached state (SPEC 5.5)."""
+        QTimer.singleShot(0, lambda: signal.emit(*args))
+
+    def run(self, op) -> None:
+        """Public form of _defer for callers that must touch the engine (camera …)."""
+        if self.engine:
+            self._defer(op)
+
+    def load(self, paths, up: str | None = None, keep_camera: bool = False) -> None:
+        """Open one model file or a group of files shown together. Before the GL context
+        exists the request is queued. `up=None` picks the default for the first file."""
+        files = [str(p) for p in ([paths] if isinstance(paths, (str, Path)) else paths)]
+        if not files:
+            return
+        self.up = up or eng.default_up(files[0])
+        self._pending = files
         if not self.engine:
             return
         up_now = self.up
+        hub = modelinfo.LogHub.get()
 
         def op():
             self._pending = None
+            hub.start_recording()
             try:
-                self.engine.options["scene.up_direction"] = up_now
+                cam = self.engine.window.camera
+                # never carry over a camera from an empty scene (nothing loaded or a load
+                # that produced no geometry): libf3d's camera then is not the user's view
+                had_model = self.info is not None and self.info.actors > 0
+                saved = cam.state if keep_camera and had_model else None
+                o = self.engine.options
+                o["scene.up_direction"] = up_now
+                old, self.managed_filename_info = self.managed_filename_info, eng.filename_info(files)
+                if o["ui.filename_info"] in ("", old):
+                    o["ui.filename_info"] = self.managed_filename_info
                 self.engine.scene.clear()
-                self.engine.scene.add(path)
-                self.engine.window.camera.reset_to_bounds()
-                self.current_file = path
-                self.fileLoaded.emit(path)
+                self.engine.scene.add(files if len(files) > 1 else files[0])
+                if saved is not None:
+                    cam.state = saved
+                else:
+                    cam.reset_to_bounds()
             except Exception as exc:
-                self.loadFailed.emit(path, f"{type(exc).__name__}: {exc}")
+                hub.stop_recording()
+                self._emit_later(self.loadFailed, files[0], f"{type(exc).__name__}: {exc}")
+                return
+            lines = hub.stop_recording()
+            self.current_files = files
+            self.current_file = files[0]
+            self.info = modelinfo.collect(self.engine, files, lines)
+            info = self.info
+            self._emit_later(self.fileLoaded, files[0])
+            self._emit_later(self.infoReady, info)
         self._defer(op)
 
-    def set_up(self, up: str) -> None:
-        """Change the up direction live; libf3d re-orients the loaded model immediately."""
-        self.up = up
-
-        def op():
-            self.engine.options["scene.up_direction"] = up
-            self.engine.window.camera.reset_to_bounds()
+    def after_render(self, op) -> None:
+        """Run op after the next frame has been rendered (for options libf3d only lets
+        go of once the opposite value has been drawn)."""
         if self.engine:
-            self._defer(op)
+            self._post.append(op)
+            self.update()
+
+    def reload(self, keep_camera: bool = True) -> None:
+        """Load the current files again — needed after options marked 'on load', and to
+        restore the model's own values after an optional option is unset (libf3d keeps
+        the last value on the actor). The camera stays where the user put it."""
+        if self.current_files:
+            self.load(self.current_files, self.up, keep_camera=keep_camera)
+
+    def set_frame_rate(self, fps: float) -> None:
+        self._timer.setInterval(max(1, int(1000 / max(fps, 1.0))))
+
+    def set_up(self, up: str) -> None:
+        """Change the up direction live. The model is loaded again with the new up so the
+        view is exactly what `f3d --up=… file` shows: reset_to_bounds() alone would keep
+        the old view direction and view-up."""
+        self.up = up
+        if self.current_files:
+            self.load(self.current_files, up)
+        elif self.engine:
+            self._defer(lambda: self.engine.options.__setitem__("scene.up_direction", up))
 
     def reset_camera(self) -> None:
         if self.engine:
@@ -140,18 +202,22 @@ class F3DViewport(QOpenGLWidget):
                 "renderer": f.glGetString(0x1F01),
                 "vendor": f.glGetString(0x1F00),
             }
+            # VTK's first frames in an external context query default-framebuffer colour
+            # sizes, which a core profile refuses (GL_INVALID_ENUM): harmless warnings that
+            # would light F3D's console badge on every start. Quiet until the first frame.
+            f3d.Log.set_verbose_level(f3d.Log.QUIET)
+            self._quiet_start = True
             self.engine = eng.create_external(_proc_address)
             o = self.engine.options
-            o["ui.axis"] = True
-            o["render.grid.enable"] = True
-            o["render.effect.antialiasing.mode"] = "fxaa"
+            for name, value in eng.APP_DEFAULTS.items():
+                o[name] = value
             o["scene.up_direction"] = self.up
             self._timer.start(16)
-            self.engineReady.emit()
+            self._emit_later(self.engineReady)
         except Exception as exc:  # SPEC 4: report clearly, do not crash
             self.init_error = f"{type(exc).__name__}: {exc}"
             self.engine = None
-            self.engineFailed.emit(self.init_error)
+            self._emit_later(self.engineFailed, self.init_error)
             return
         if self._pending:
             self.load(self._pending, self.up)
@@ -168,6 +234,14 @@ class F3DViewport(QOpenGLWidget):
                 op()
             self._refresh_camera()
             self.engine.window.render()
+            if self._quiet_start:
+                self._quiet_start = False
+                f3d.Log.set_verbose_level(f3d.Log.DEBUG)
+            post, self._post = self._post, []
+            for op in post:
+                op()
+            if post:
+                self.update()
 
     def _refresh_camera(self):
         """libf3d 3.4.1-4.0.1: a purely horizontal orbit moves the camera without
@@ -219,6 +293,7 @@ class F3DViewport(QOpenGLWidget):
 
     def mouseReleaseEvent(self, e):
         self._button(e, I.InputAction.RELEASE)
+        self.interacted.emit()
 
     def wheelEvent(self, e):
         if self.engine:
@@ -246,3 +321,4 @@ class F3DViewport(QOpenGLWidget):
 
     def keyReleaseEvent(self, e):
         self._key(e, I.InputAction.RELEASE)
+        self.interacted.emit()

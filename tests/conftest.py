@@ -18,3 +18,92 @@ def qapp():
     set_default_surface_format()
     app = QApplication.instance() or QApplication([])
     yield app
+
+
+class FakeViewport:
+    """Stands in for F3DViewport with a real offscreen f3d engine and no OpenGL widget,
+    so the controller can be tested headless. run() executes immediately."""
+
+    def __init__(self):
+        import f3d
+        from PySide6.QtCore import QObject, Signal
+
+        class _Sig(QObject):
+            fileLoaded = Signal(str)
+            interacted = Signal()
+            engineReady = Signal()
+            infoReady = Signal(object)
+
+        self._sig = _Sig()
+        self.fileLoaded = self._sig.fileLoaded
+        self.interacted = self._sig.interacted
+        self.engineReady = self._sig.engineReady
+        self.infoReady = self._sig.infoReady
+        self.engine = f3d.Engine.create(True)
+        self.engine.window.size = (320, 240)
+        from threedopenview import engine as eng
+        for name, value in eng.APP_DEFAULTS.items():
+            self.engine.options[name] = value
+        self.engine.options["scene.up_direction"] = "+Z"
+        self.current_files, self.current_file, self._pending, self.info = [], None, None, None
+        self.up = "+Z"
+        self.reloads = 0
+        self.managed_filename_info = ""
+        self.fps = None
+
+    def run(self, op):
+        op()
+
+    def update(self):
+        pass
+
+    def set_up(self, up):
+        self.up = up
+        self.engine.options["scene.up_direction"] = up
+
+    def reset_camera(self):
+        self.engine.window.camera.reset_to_bounds()
+
+    def after_render(self, op):
+        self.engine.window.render()
+        op()
+
+    def reload(self, keep_camera=True):
+        self.reloads += 1
+        self.kept_camera = keep_camera
+
+    def set_frame_rate(self, fps):
+        self.fps = fps
+
+    def load(self, paths, up=None):
+        from threedopenview import engine as eng, modelinfo
+        files = [str(p) for p in ([paths] if isinstance(paths, str) else paths)]
+        self.up = up or eng.default_up(files[0])
+        self.engine.options["scene.up_direction"] = self.up
+        o = self.engine.options
+        old, self.managed_filename_info = self.managed_filename_info, eng.filename_info(files)
+        if o["ui.filename_info"] in ("", old):
+            o["ui.filename_info"] = self.managed_filename_info
+        hub = modelinfo.LogHub.get()
+        hub.start_recording()
+        self.engine.scene.clear()
+        self.engine.scene.add(files if len(files) > 1 else files[0])
+        lines = hub.stop_recording()
+        self.current_files, self.current_file = files, files[0]
+        self.info = modelinfo.collect(self.engine, files, lines)
+        self.fileLoaded.emit(files[0])
+
+    def render(self):
+        self.engine.window.render()
+        return self.engine.window.render_to_image()
+
+
+@pytest.fixture
+def fake_vp(qapp):
+    return FakeViewport()
+
+
+@pytest.fixture
+def ctl(fake_vp):
+    from threedopenview.controller import Controller
+    return Controller(fake_vp)

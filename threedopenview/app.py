@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""3dOpenView main window (M1 shell: menus, viewport, settings browser, level selector)."""
+"""3dOpenView main window: viewport, live settings panels, command bar, info and log."""
 from __future__ import annotations
 
 import argparse
@@ -9,17 +9,19 @@ import sys
 from pathlib import Path
 
 import f3d
-from PySide6.QtCore import QSettings, QSize, Qt, Signal
-from PySide6.QtGui import QAction, QActionGroup, QGuiApplication, QKeySequence
+from PySide6.QtCore import QSettings, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QAction, QActionGroup, QFont, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QDialogButtonBox,
                                QDockWidget, QFileDialog, QFrame, QGroupBox, QHBoxLayout,
                                QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow,
-                               QMessageBox, QPushButton, QScrollArea,
+                               QMessageBox, QPlainTextEdit, QPushButton, QScrollArea,
                                QStackedWidget, QTextBrowser, QToolBar, QToolButton,
                                QVBoxLayout, QWidget)
 
-from . import __version__, catalogue
+from . import __version__, catalogue, files, modelinfo
 from . import engine as eng
+from .controller import COMMAND_ONLY_WHERE, Controller, setting_mode
+from .controls import Text, TextEditor, make_editor
 from .viewport import F3DViewport, set_default_surface_format
 
 ORG, APP = "T&C Technology", "3dOpenView"
@@ -107,40 +109,93 @@ class HelpDialog(QDialog):
 
 # --- settings browser --------------------------------------------------------------------
 
+MODE_BADGE = {
+    "live": ("live", "Acts immediately in 3dOpenView and is part of the f3d command."),
+    "action": ("", ""),
+}
+
+
 class SettingRow(QFrame):
-    def __init__(self, s: catalogue.Setting, parent=None):
+    """One setting: label, editor, reset, help; tip and CLI flag underneath."""
+
+    def __init__(self, s: catalogue.Setting, ctl: Controller, parent=None):
         super().__init__(parent)
-        self.setting = s
+        self.setting, self.ctl = s, ctl
+        self.mode = setting_mode(s)
         self.setObjectName("settingRow")
-        lay = QHBoxLayout(self)
-        lay.setContentsMargins(4, 3, 4, 3)
-        text = QVBoxLayout()
-        title = QLabel(f"<b>{html.escape(s.label)}</b>")
-        tip = QLabel(html.escape(s.tip))
-        tip.setWordWrap(True)
-        tip.setStyleSheet("color: palette(placeholder-text);")
-        text.addWidget(title)
-        text.addWidget(tip)
-        if s.cli_flag:
-            flag = QLabel(f"<code>{html.escape(s.cli_flag)}</code>")
-            flag.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-            flag.setStyleSheet("color: palette(placeholder-text); font-size: small;")
-            text.addWidget(flag)
-        lay.addLayout(text, 1)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(4, 3, 4, 3)
+        outer.setSpacing(1)
+        top = QHBoxLayout()
+        self.title = QLabel(f"<b>{html.escape(s.label)}</b>")
+        top.addWidget(self.title, 1)
+        self.editor = make_editor(s, action=self.mode == "action")
+        self.editor.edited.connect(lambda v: ctl.apply(s.key, v))
+        if not self.editor.wide:
+            top.addWidget(self.editor)
+        self.reset_btn = QToolButton()
+        self.reset_btn.setText("↺")
+        self.reset_btn.setToolTip("Back to the default")
+        self.reset_btn.setAccessibleName(f"Reset {s.label}")
+        self.reset_btn.clicked.connect(lambda: ctl.reset(s.key))
+        if self.mode != "action":
+            top.addWidget(self.reset_btn)
         btn = QToolButton()
         btn.setText("?")
         btn.setToolTip(f"Help on {s.label}")
         btn.setAccessibleName(f"Help on {s.label}")
         btn.clicked.connect(lambda: HelpDialog(s, self.window()).exec())
-        lay.addWidget(btn, 0, Qt.AlignmentFlag.AlignTop)
+        top.addWidget(btn)
+        outer.addLayout(top)
+        tip = QLabel(s.tip)
+        tip.setTextFormat(Qt.TextFormat.PlainText)
+        tip.setWordWrap(True)
+        tip.setStyleSheet("color: palette(placeholder-text);")
+        outer.addWidget(tip)
+        if self.editor.wide:
+            outer.addWidget(self.editor)
+        foot = []
+        if s.cli_flag:
+            foot.append(f"<code>{html.escape(s.cli_flag)}</code>")
+        elif s.libf3d:
+            foot.append(f"<code>-D {html.escape(s.libf3d)}</code>")
+        if self.mode == "command":
+            where = COMMAND_ONLY_WHERE.get(s.key, "f3d command")
+            foot.append(f"<i>command only — used by {html.escape(where)}</i>")
+        elif self.mode == "live":
+            foot.append("<i>live</i>")
+        if s.on_load:
+            foot.append("<i>reloads the file</i>")
+        self.missing = eng.missing_module(s.key)
+        if self.missing:
+            foot.append(f"<i>not available: this F3D build has no {self.missing} module</i>")
+        flag = QLabel(" · ".join(foot))
+        flag.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        flag.setStyleSheet("color: palette(placeholder-text); font-size: small;")
+        outer.addWidget(flag)
         self.setToolTip(s.tip)
+        self.refresh()
+
+    def refresh(self):
+        s = self.setting
+        if self.mode != "action":
+            self.editor.show(self.ctl.value(s))
+            changed = self.ctl.is_changed(s)
+            self.reset_btn.setEnabled(changed)
+            self.title.setText(f"<b>{html.escape(s.label)}</b>" + (" •" if changed else ""))
+        if s.key == "model.scivis.array_name" and isinstance(self.editor, TextEditor):
+            info = self.ctl.vp.info
+            self.editor.set_choices(info.array_names() if info else [])
+        enabled = (self.ctl.engine is not None or not s.libf3d) and not self.missing
+        self.editor.setEnabled(enabled)
 
 
 class SettingsBrowser(QWidget):
     """Panel list on the left, the chosen panel's settings (grouped) on the right."""
 
-    def __init__(self, parent=None):
+    def __init__(self, ctl: Controller, parent=None):
         super().__init__(parent)
+        self.ctl = ctl
         self.level = "basic"
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
@@ -159,11 +214,19 @@ class SettingsBrowser(QWidget):
         lay.addLayout(body, 1)
         self.nav.currentRowChanged.connect(self.pages.setCurrentIndex)
         self.rows: list[SettingRow] = []
+        ctl.changed.connect(self.refresh_values)
         self.rebuild()
 
     def set_level(self, level: str):
         self.level = level
         self.rebuild()
+
+    def refresh_values(self):
+        for r in self.rows:
+            r.refresh()
+
+    def row(self, key: str) -> SettingRow | None:
+        return next((r for r in self.rows if r.setting.key == key), None)
 
     def rebuild(self, *_):
         current = self.nav.currentRow()
@@ -187,7 +250,7 @@ class SettingsBrowser(QWidget):
                 bl = QVBoxLayout(box)
                 bl.setSpacing(0)
                 for s in items:
-                    row = SettingRow(s)
+                    row = SettingRow(s, self.ctl)
                     bl.addWidget(row)
                     self.rows.append(row)
                 pl.addWidget(box)
@@ -208,10 +271,10 @@ class SettingsBrowser(QWidget):
         self.nav.setCurrentRow(max(current, 0))
 
 
-# --- command bar -------------------------------------------------------------------------
+# --- command bar, info, log ----------------------------------------------------------------
 
 class CommandBar(QWidget):
-    """Shows the f3d command equivalent to the current state (SPEC F-4; editable at M3)."""
+    """The f3d command equivalent to the current state (SPEC F-4; editable at M3)."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -220,18 +283,86 @@ class CommandBar(QWidget):
         lay.addWidget(QLabel("Command:"))
         self.edit = QLineEdit()
         self.edit.setReadOnly(True)
-        self.edit.setFont(QGuiApplication.font())
-        self.edit.setStyleSheet("font-family: monospace;")
+        self.edit.setFont(QFont("monospace"))
         lay.addWidget(self.edit, 1)
         copy = QPushButton("Copy")
+        copy.setToolTip("Copy the command, to run the same view with the f3d program")
         copy.clicked.connect(lambda: QGuiApplication.clipboard().setText(self.edit.text()))
         lay.addWidget(copy)
 
-    def show_state(self, up: str, path: str | None):
-        args = ["f3d", f"--up={up}"]
-        if path:
-            args.append(path)
-        self.edit.setText(shlex.join(args))
+    def set_command(self, text: str):
+        self.edit.setText(text)
+        self.edit.setCursorPosition(0)
+
+
+class InfoPane(QTextBrowser):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setHtml(modelinfo.info_html(None))
+
+    def show_info(self, info):
+        self.setHtml(modelinfo.info_html(info))
+
+
+class LogPane(QWidget):
+    LEVELS = ("debug", "info", "warning", "error", "quiet")
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(2, 2, 2, 2)
+        top = QHBoxLayout()
+        top.addWidget(QLabel("Show:"))
+        self.level_box = QComboBox()
+        for lv in self.LEVELS:
+            self.level_box.addItem(lv, lv)
+        self.level_box.setCurrentIndex(1)
+        self.level_box.setToolTip("Log detail (--verbose)")
+        top.addWidget(self.level_box)
+        top.addStretch(1)
+        clear = QPushButton("Clear")
+        top.addWidget(clear)
+        lay.addLayout(top)
+        self.text = QPlainTextEdit()
+        self.text.setReadOnly(True)
+        self.text.setMaximumBlockCount(5000)
+        self.text.setFont(QFont("monospace"))
+        self.text.setPlaceholderText(
+            "F3D reports little at the 'info' level when a file opens normally. Choose "
+            "'debug' to see everything it reports (readers, data arrays, camera).")
+        lay.addWidget(self.text, 1)
+        clear.clicked.connect(self.text.clear)
+        modelinfo.LogHub.get().line.connect(self.add)
+
+    @property
+    def threshold(self) -> str:
+        return self.level_box.currentData()
+
+    def set_threshold(self, level: str):
+        i = self.level_box.findData(level)
+        if i >= 0:
+            self.level_box.setCurrentIndex(i)
+
+    def add(self, level: str, msg: str):
+        if not modelinfo.level_passes(level, self.threshold):
+            return
+        tag = {"DEBUG": "debug", "INFO": "info", "WARN": "WARNING", "ERROR": "ERROR"}.get(level, level)
+        for ln in msg.splitlines() or [""]:
+            self.text.appendPlainText(f"[{tag}] {ln}" if ln.strip() else "")
+
+
+class InfoDialog(QDialog):
+    def __init__(self, title: str, body: str, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        lay = QVBoxLayout(self)
+        tb = QTextBrowser()
+        tb.setHtml(body)
+        lay.addWidget(tb)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+        self.resize(720, 520)
 
 
 # --- main window -------------------------------------------------------------------------
@@ -244,12 +375,22 @@ class MainWindow(QMainWindow):
         self.prefs = settings or QSettings(ORG, APP)
         self.setWindowTitle("3dOpenView")
         self.setAcceptDrops(True)
+        self.groups: list[list[str]] = []
+        self.group_index = 0
 
         self.viewport = F3DViewport()
+        self.ctl = Controller(self.viewport, self)
         self.viewport.fileLoaded.connect(self._on_loaded)
         self.viewport.loadFailed.connect(self._on_load_failed)
         self.viewport.engineFailed.connect(self._on_engine_failed)
         self.viewport.engineReady.connect(self._on_engine_ready)
+        self.viewport.infoReady.connect(self._on_info)
+        self.ctl.changed.connect(self._on_state_changed)
+        self.ctl.message.connect(lambda m: self.statusBar().showMessage(m, 5000))
+        self.ctl.error.connect(lambda t, m: QMessageBox.warning(self, t, m))
+        self.ctl.infoRequested.connect(lambda t, b: InfoDialog(t, b, self).exec())
+        self.ctl.openRequested.connect(self.open_dialog)
+
         central = QWidget()
         cl = QVBoxLayout(central)
         cl.setContentsMargins(0, 0, 0, 0)
@@ -259,24 +400,39 @@ class MainWindow(QMainWindow):
         cl.addWidget(self.command_bar)
         self.setCentralWidget(central)
 
-        self.browser = SettingsBrowser()
+        self.browser = SettingsBrowser(self.ctl)
         self.dock = QDockWidget("Settings", self)
         self.dock.setObjectName("settingsDock")
         self.dock.setWidget(self.browser)
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.dock)
+
+        self.info_pane = InfoPane()
+        self.info_dock = QDockWidget("Model information", self)
+        self.info_dock.setObjectName("infoDock")
+        self.info_dock.setWidget(self.info_pane)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.info_dock)
+        self.log_pane = LogPane()
+        self.log_dock = QDockWidget("F3D log", self)
+        self.log_dock.setObjectName("logDock")
+        self.log_dock.setWidget(self.log_pane)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.log_dock)
+        self.tabifyDockWidget(self.info_dock, self.log_dock)
+        self.info_dock.raise_()
+        self.log_pane.level_box.currentIndexChanged.connect(self._on_log_level_box)
+        self.ctl.logLevelChanged.connect(self.log_pane.set_threshold)
 
         self._build_toolbar()
         self._build_menus()
         self.statusBar().showMessage(f"F3D {f3d.__version__}")
 
         self.set_level(self.prefs.value("level", "basic"))
-        self._refresh_command()
+        self._on_state_changed()
         geo = self.prefs.value("geometry")
         if geo is not None:
             self.restoreGeometry(geo)
         else:
-            self.resize(1280, 800)
-            self.resizeDocks([self.dock], [500], Qt.Orientation.Horizontal)
+            self.resize(1400, 860)
+            self.resizeDocks([self.dock, self.info_dock], [500, 300], Qt.Orientation.Horizontal)
         state = self.prefs.value("windowState")
         if state is not None:
             self.restoreState(state)
@@ -291,6 +447,16 @@ class MainWindow(QMainWindow):
         self.act_open.setShortcut(QKeySequence.StandardKey.Open)
         self.act_open.triggered.connect(self.open_dialog)
         tb.addAction(self.act_open)
+        self.act_prev = QAction("◀ Previous", self)
+        self.act_prev.setShortcut("PgUp")
+        self.act_prev.setToolTip("Previous file or group (Page Up)")
+        self.act_prev.triggered.connect(lambda: self.step_group(-1))
+        self.act_next = QAction("Next ▶", self)
+        self.act_next.setShortcut("PgDown")
+        self.act_next.setToolTip("Next file or group (Page Down)")
+        self.act_next.triggered.connect(lambda: self.step_group(+1))
+        tb.addAction(self.act_prev)
+        tb.addAction(self.act_next)
         tb.addSeparator()
         tb.addWidget(QLabel(" Level: "))
         self.level_box = QComboBox()
@@ -306,20 +472,31 @@ class MainWindow(QMainWindow):
         for label, value in UP_CHOICES:
             self.up_box.addItem(label, value)
         self.up_box.setToolTip("Which axis points up (see Help on 'Up direction')")
-        self.up_box.currentIndexChanged.connect(self._on_up_changed)
+        self.up_box.activated.connect(self._on_up_box)
         tb.addWidget(self.up_box)
         tb.addSeparator()
         self.act_reset = QAction("Reset view", self)
         self.act_reset.setShortcut("Ctrl+R")
-        self.act_reset.triggered.connect(self.viewport.reset_camera)
+        self.act_reset.triggered.connect(self.ctl.reset_view)
         tb.addAction(self.act_reset)
+        self._update_group_actions()
 
     def _build_menus(self):
         mb = self.menuBar()
         m_file = mb.addMenu("&File")
         m_file.addAction(self.act_open)
+        act_folder = QAction("Open &Folder…", self)
+        act_folder.triggered.connect(self.open_folder_dialog)
+        m_file.addAction(act_folder)
         self.m_recent = m_file.addMenu("Open &Recent")
         self._rebuild_recent()
+        m_file.addSeparator()
+        m_file.addAction(self.act_prev)
+        m_file.addAction(self.act_next)
+        act_reload = QAction("Re&load", self)
+        act_reload.setShortcut("F5")
+        act_reload.triggered.connect(self.viewport.reload)
+        m_file.addAction(act_reload)
         m_file.addSeparator()
         act_quit = QAction("&Quit", self)
         act_quit.setShortcut(QKeySequence.StandardKey.Quit)
@@ -336,9 +513,20 @@ class MainWindow(QMainWindow):
             self.level_actions.addAction(a)
             m_level.addAction(a)
         m_view.addAction(self.act_reset)
+        m_view.addSeparator()
         m_view.addAction(self.dock.toggleViewAction())
+        m_view.addAction(self.info_dock.toggleViewAction())
+        m_view.addAction(self.log_dock.toggleViewAction())
 
         m_help = mb.addMenu("&Help")
+        for key, text in (("--list-bindings", "Keyboard && Mouse Shortcuts"),
+                          ("--list-readers", "Supported File Formats"),
+                          ("--help", "F3D Command-line Options"),
+                          ("--version", "F3D Version && Features")):
+            a = QAction(text, self)
+            a.triggered.connect(lambda _=False, k=key: self.ctl.apply(k, True))
+            m_help.addAction(a)
+        m_help.addSeparator()
         a = QAction("About 3dOpenView", self)
         a.triggered.connect(self.about)
         m_help.addAction(a)
@@ -365,30 +553,98 @@ class MainWindow(QMainWindow):
         self.levelChanged.emit(level)
 
     # --- files ---------------------------------------------------------------------------
+    def _extensions(self) -> set[str]:
+        exts = set()
+        for r in f3d.Engine.get_readers_info():
+            exts |= {"." + x.lower().lstrip(".") for x in r.extensions}
+        return exts
+
     def open_dialog(self):
         start = self.prefs.value("lastDir", str(Path.home()))
-        path, _ = QFileDialog.getOpenFileName(self, "Open a 3D model", start, MODEL_FILTER)
-        if path:
-            self.open_file(path)
+        paths, _ = QFileDialog.getOpenFileNames(self, "Open 3D model(s)", start, MODEL_FILTER)
+        if paths:
+            self.open_files(paths)
+
+    def open_folder_dialog(self):
+        start = self.prefs.value("lastDir", str(Path.home()))
+        d = QFileDialog.getExistingDirectory(self, "Open a folder of models", start)
+        if d:
+            self.open_files([d])
 
     def open_file(self, path: str):
-        path = str(Path(path).expanduser())
-        if not Path(path).exists():
-            QMessageBox.warning(self, "Open", f"The file does not exist:\n{path}")
+        self.open_files([path])
+
+    def open_files(self, paths):
+        paths = [str(Path(p).expanduser()) for p in paths]
+        missing = [p for p in paths if not Path(p).exists()]
+        if missing:
+            QMessageBox.warning(self, "Open", "Not found:\n" + "\n".join(missing))
+            paths = [p for p in paths if p not in missing]
+        if not paths:
             return
-        self.prefs.setValue("lastDir", str(Path(path).parent))
-        self.statusBar().showMessage(f"Opening {Path(path).name}…")
-        self.viewport.load(path)
-        self._sync_up_box()
-        self._refresh_command()
+        self.prefs.setValue("lastDir", str(Path(paths[0]).parent if Path(paths[0]).is_file()
+                                           else paths[0]))
+        c = self.ctl.cli
+        found = files.expand(paths, self._extensions(), bool(c.get("--recursive-dir-add")))
+        max_mib = c.get("--max-size")
+        too_big = [f for f in found if not files.size_ok(f, max_mib)]
+        found = [f for f in found if f not in too_big]
+        if too_big:
+            self.statusBar().showMessage(
+                f"Skipped {len(too_big)} file(s) larger than {max_mib} MiB", 8000)
+        if not found:
+            QMessageBox.information(self, "Open", "No model files to open.")
+            return
+        groups = files.group(found, str(c.get("--multi-file-mode", "single")),
+                             c.get("--multi-file-regex") or None)
+        self.groups = [[str(f) for f in g] for g in groups]
+        self.group_index = 0
+        self._load_group()
+
+    def _load_group(self):
+        g = self.groups[self.group_index]
+        self.statusBar().showMessage(f"Opening {Path(g[0]).name}…")
+        self.viewport.load(g)
+        self._update_group_actions()
+        self._on_state_changed()
+
+    def step_group(self, delta: int):
+        if len(self.groups) > 1:
+            self.group_index = (self.group_index + delta) % len(self.groups)
+            self._load_group()
+
+    def _update_group_actions(self):
+        many = len(self.groups) > 1
+        self.act_prev.setEnabled(many)
+        self.act_next.setEnabled(many)
 
     def _on_loaded(self, path: str):
-        self.setWindowTitle(f"{Path(path).name} — 3dOpenView")
-        self.statusBar().showMessage(f"Opened {path}", 5000)
+        n = len(self.groups)
+        pos = f" ({self.group_index + 1}/{n})" if n > 1 else ""
+        extra = len(self.viewport.current_files) - 1
+        more = f" + {extra} more" if extra > 0 else ""
+        self.setWindowTitle(f"{Path(path).name}{more}{pos} — 3dOpenView")
+        self.statusBar().showMessage(f"Opened {path}{more}", 5000)
         recent = [p for p in self._recent() if p != path]
         self.prefs.setValue("recent", [path] + recent[: MAX_RECENT - 1])
         self._rebuild_recent()
-        self._refresh_command()
+        self._sync_up_box()
+
+    def _on_info(self, info):
+        self.info_pane.show_info(info)
+        self.browser.refresh_values()
+        if info.actors == 0:
+            hint = (" — check 'Force reader'" if self.viewport.engine.options.has_value(
+                "scene.force_reader") else "")
+            self.statusBar().showMessage(
+                f"F3D opened {Path(info.files[0]).name} but found nothing to show{hint}")
+        # --remove-empty-file-groups: skip a group that shows nothing
+        if (self.ctl.cli.get("--remove-empty-file-groups") and info.actors == 0
+                and len(self.groups) > 1):
+            del self.groups[self.group_index]
+            self.group_index %= len(self.groups)
+            self.statusBar().showMessage("Skipped an empty file group", 5000)
+            QTimer.singleShot(0, self._load_group)
 
     def _on_load_failed(self, path: str, msg: str):
         self.statusBar().showMessage(f"Could not open {Path(path).name}")
@@ -418,20 +674,30 @@ class MainWindow(QMainWindow):
             a.triggered.connect(lambda _=False, p=p: self.open_file(p))
         self.m_recent.setEnabled(bool(items))
 
-    # --- up / command --------------------------------------------------------------------
+    # --- up / command / log --------------------------------------------------------------
     def _sync_up_box(self):
         self.up_box.blockSignals(True)
-        self.up_box.setCurrentIndex(self.up_box.findData(self.viewport.up))
+        i = self.up_box.findData(self.viewport.up)
+        if i < 0:
+            self.up_box.setEditable(False)
+        self.up_box.setCurrentIndex(i)
         self.up_box.blockSignals(False)
 
-    def _on_up_changed(self, i: int):
-        self.viewport.set_up(self.up_box.itemData(i))
-        self._refresh_command()
+    def _on_up_box(self, i: int):
+        self.ctl.apply("scene.up_direction", Text(self.up_box.itemData(i)))
         self.viewport.setFocus()
 
-    def _refresh_command(self):
-        self.command_bar.show_state(self.viewport.up, self.viewport.current_file
-                                    or self.viewport._pending)
+    def _on_state_changed(self):
+        self.command_bar.set_command(self.ctl.command_line())
+        self._sync_up_box()
+
+    def _on_log_level_box(self, _i: int):
+        lv = self.log_pane.threshold
+        if lv == "info":
+            self.ctl.cli.pop("--verbose", None)
+        else:
+            self.ctl.cli["--verbose"] = lv
+        self.ctl.changed.emit()
 
     # --- misc ----------------------------------------------------------------------------
     def about(self):
@@ -439,7 +705,7 @@ class MainWindow(QMainWindow):
             self, "About 3dOpenView",
             f"<h3>3dOpenView {__version__}</h3>"
             "<p>A graphical front end for the F3D 3D viewer.</p>"
-            f"<p>F3D {f3d.__version__} · Qt {QGuiApplication.instance().applicationVersion() or ''}</p>"
+            f"<p>F3D {f3d.__version__}</p>"
             "<p>© 2026 Rajiv Tyagi, T&amp;C Technology. Licensed under the GNU GPL v3 or "
             "later.</p>")
 
@@ -450,7 +716,7 @@ class MainWindow(QMainWindow):
     def dropEvent(self, e):
         urls = [u.toLocalFile() for u in e.mimeData().urls() if u.isLocalFile()]
         if urls:
-            self.open_file(urls[0])
+            self.open_files(urls)
 
     def closeEvent(self, e):
         self.prefs.setValue("geometry", self.saveGeometry())
@@ -461,7 +727,7 @@ class MainWindow(QMainWindow):
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="3dopenview",
                                  description="A graphical front end for the F3D viewer.")
-    ap.add_argument("file", nargs="?", help="model file to open")
+    ap.add_argument("files", nargs="*", help="model files or folders to open")
     ap.add_argument("--level", choices=catalogue.LEVELS, help="settings level to start at")
     ap.add_argument("--version", action="store_true", help="print versions and exit")
     args = ap.parse_args(argv)
@@ -474,10 +740,11 @@ def main(argv=None) -> int:
     app.setOrganizationName(ORG)
     app.setApplicationName(APP)
     app.setApplicationVersion(__version__)
+    modelinfo.LogHub.get()
     win = MainWindow()
     if args.level:
         win.set_level(args.level)
     win.show()
-    if args.file:
-        win.open_file(args.file)
+    if args.files:
+        win.open_files(args.files)
     return app.exec()
