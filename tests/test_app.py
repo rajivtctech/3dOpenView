@@ -143,6 +143,11 @@ def _live(win, qapp, model="lblock.stl"):
     for _ in range(5):
         qapp.processEvents()
     win.viewport.grabFramebuffer()
+    ctx = win.viewport.context()
+    if ctx is None or not ctx.isValid():
+        # Qt's 'offscreen' platform gives OpenGL on Linux (Mesa) but not on Windows; there
+        # the real window is checked by test_integration.py::test_self_test_passes instead
+        pytest.skip("no OpenGL context on this Qt platform")
     loaded = []
     win.viewport.fileLoaded.connect(loaded.append)
     win.open_files([str(DATA / model)])

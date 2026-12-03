@@ -64,9 +64,9 @@ def test_register_linux_end_to_end(tmp_path, monkeypatch):
     desktop = data / "applications" / "3dopenview.desktop"
     assert desktop.exists() and (data / "mime" / "packages" / "3dopenview.xml").exists()
     assert (data / "icons" / "hicolor" / "256x256" / "apps" / "3dopenview.png").exists()
-    assert "Exec=/opt/3dopenview/3dopenview %F" in desktop.read_text()
+    assert "Exec=/opt/3dopenview/3dopenview %F" in desktop.read_text(encoding="utf-8")
     # the merged MIME database now knows *.step, and the default for it is 3dOpenView
-    globs2 = (data / "mime" / "globs2").read_text()
+    globs2 = (data / "mime" / "globs2").read_text(encoding="utf-8")
     step_mime = next(ln.split(":")[1] for ln in globs2.splitlines() if ln.endswith(":*.step"))
     q = subprocess.run(["xdg-mime", "query", "default", step_mime], capture_output=True,
                        text=True)

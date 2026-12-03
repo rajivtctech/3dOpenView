@@ -14,7 +14,7 @@ def test_generated_catalogue_is_up_to_date():
     fatal = [p for p in problems if not p.endswith("(ignored)")]
     assert not fatal, fatal
     text = gen_catalogue.json.dumps(data, indent=1, ensure_ascii=False) + "\n"
-    assert gen_catalogue.OUT.read_text() == text, "run tools/gen_catalogue.py"
+    assert gen_catalogue.OUT.read_text(encoding="utf-8") == text, "run tools/gen_catalogue.py"
 
 
 def test_catalogue_matches_installed_engine():
