@@ -443,7 +443,14 @@ class MainWindow(QMainWindow):
         cl = QVBoxLayout(central)
         cl.setContentsMargins(0, 0, 0, 0)
         cl.setSpacing(0)
-        cl.addWidget(self.viewport, 1)
+        from .help_ui import WelcomeOverlay, welcome_container
+        self.welcome = WelcomeOverlay()
+        self.welcome.openFile.connect(lambda: self.open_dialog())
+        self.welcome.openFolder.connect(lambda: self.open_folder_dialog())
+        self.welcome.openSample.connect(self.open_sample)
+        self.welcome.openRecent.connect(self.open_file)
+        self.welcome.closed.connect(lambda: self.show_welcome(False))
+        cl.addWidget(welcome_container(self.viewport, self.welcome), 1)
         self.command_bar = CommandBar()
         self.command_bar.applyRequested.connect(self.apply_command)
         cl.addWidget(self.command_bar)
@@ -585,14 +592,27 @@ class MainWindow(QMainWindow):
         self.settings_menu = add_settings_menu(self)
 
         m_help = mb.addMenu("&Help")
-        for key, text in (("--list-bindings", "Keyboard && Mouse Shortcuts"),
-                          ("--list-readers", "Supported File Formats"),
+        from .help_ui import ReportProblemDialog, ShortcutSheet, open_guide
+        for text, slot, key in (("&Welcome Screen", lambda: self.show_welcome(True), None),
+                                ("&User Guide", open_guide, "F1"),
+                                ("&Keyboard && Mouse Shortcuts", lambda: ShortcutSheet(self).exec(),
+                                 "Ctrl+/")):
+            a = QAction(text, self)
+            if key:
+                a.setShortcut(key)
+            a.triggered.connect(slot)
+            m_help.addAction(a)
+        m_help.addSeparator()
+        for key, text in (("--list-readers", "Supported File Formats"),
                           ("--help", "F3D Command-line Options"),
                           ("--version", "F3D Version && Features")):
             a = QAction(text, self)
             a.triggered.connect(lambda _=False, k=key: self.ctl.apply(k, True))
             m_help.addAction(a)
         m_help.addSeparator()
+        a = QAction("Report a &Problem…", self)
+        a.triggered.connect(lambda: ReportProblemDialog(self).exec())
+        m_help.addAction(a)
         a = QAction("About 3dOpenView", self)
         a.triggered.connect(self.about)
         m_help.addAction(a)
@@ -707,10 +727,22 @@ class MainWindow(QMainWindow):
 
     def _load_group(self):
         g = self.groups[self.group_index]
+        self.show_welcome(False)
         self.statusBar().showMessage(f"Opening {Path(g[0]).name}…")
-        self.viewport.load(g, up=self.forced_up)
+        self._busy(True)
+        # Let the status text and busy cursor show before F3D blocks the window while it
+        # reads the file (it loads on this thread, SPEC 5.6).
+        QTimer.singleShot(30, lambda: self.viewport.load(g, up=self.forced_up))
         self._update_group_actions()
         self._on_state_changed()
+
+    def _busy(self, on: bool):
+        if on and not getattr(self, "_is_busy", False):
+            QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+            self._is_busy = True
+        elif not on and getattr(self, "_is_busy", False):
+            QApplication.restoreOverrideCursor()
+            self._is_busy = False
 
     def step_group(self, delta: int):
         if len(self.groups) > 1:
@@ -723,6 +755,7 @@ class MainWindow(QMainWindow):
         self.act_next.setEnabled(many)
 
     def _on_loaded(self, path: str):
+        self._busy(False)
         n = len(self.groups)
         pos = f" ({self.group_index + 1}/{n})" if n > 1 else ""
         extra = len(self.viewport.current_files) - 1
@@ -751,6 +784,7 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(0, self._load_group)
 
     def _on_load_failed(self, path: str, msg: str):
+        self._busy(False)
         self.statusBar().showMessage(f"Could not open {Path(path).name}")
         QMessageBox.warning(self, "Could not open the file",
                             f"F3D could not read:\n{path}\n\n{msg}")
@@ -826,13 +860,21 @@ class MainWindow(QMainWindow):
 
     # --- misc ----------------------------------------------------------------------------
     def about(self):
-        QMessageBox.about(
-            self, "About 3dOpenView",
-            f"<h3>3dOpenView {__version__}</h3>"
-            "<p>A graphical front end for the F3D 3D viewer.</p>"
-            f"<p>F3D {f3d.__version__}</p>"
-            "<p>© 2026 Rajiv Tyagi, T&amp;C Technology. Licensed under the GNU GPL v3 or "
-            "later.</p>")
+        from .help_ui import about_html
+        QMessageBox.about(self, "About 3dOpenView", about_html())
+
+    # --- welcome (SPEC F-10) ---------------------------------------------------------------
+    def show_welcome(self, show: bool = True):
+        if show:
+            self.welcome.set_recent(self._recent()[:6])
+            self.welcome.set_model_open(bool(self.viewport.current_files))
+            self.welcome.raise_()
+        self.welcome.setVisible(show)
+
+    def open_sample(self):
+        from .help_ui import SAMPLE, SAMPLE_COMMAND
+        import shlex
+        self.apply_command(f"{SAMPLE_COMMAND} {shlex.quote(str(SAMPLE))}")
 
     def dragEnterEvent(self, e):
         if e.mimeData().hasUrls():
@@ -855,11 +897,26 @@ def main(argv=None) -> int:
     ap.add_argument("files", nargs="*", help="model files or folders to open")
     ap.add_argument("--level", choices=catalogue.LEVELS, help="settings level to start at")
     ap.add_argument("--version", action="store_true", help="print versions and exit")
+    ap.add_argument("--self-test", nargs="?", const="", metavar="REPORT",
+                    help="check this installation works; report also written to REPORT")
+    ap.add_argument("--register-viewer", action="store_true",
+                    help="offer 3dOpenView for 3D files in the file manager (this user)")
+    ap.add_argument("--set-default", action="store_true",
+                    help="with --register-viewer: make it the default viewer (Windows: "
+                         "opens Settings to confirm)")
+    ap.add_argument("--unregister-viewer", action="store_true",
+                    help="remove what --register-viewer added")
     ap.add_argument("--batch-worker", metavar="JOB", help=argparse.SUPPRESS)
     args = ap.parse_args(argv)
     if args.batch_worker:          # internal: render a job without any window (SPEC F-7)
         from .render import worker_main
         return worker_main(args.batch_worker)
+    if args.register_viewer or args.unregister_viewer:          # SPEC F-12
+        from .integration import cli
+        return cli(args.register_viewer, args.set_default)
+    if args.self_test is not None:                              # SPEC F-11
+        from .self_test import main as self_test_main
+        return self_test_main([args.self_test] if args.self_test else [])
     if args.version:
         print(f"3dOpenView {__version__} (F3D {f3d.__version__}, "
               f"Python {sys.version.split()[0]})")
@@ -869,6 +926,12 @@ def main(argv=None) -> int:
     app.setOrganizationName(ORG)
     app.setApplicationName(APP)
     app.setApplicationVersion(__version__)
+    app.setDesktopFileName("3dopenview")      # matches the desktop entry (SPEC F-12)
+    from PySide6.QtGui import QIcon
+    icon = QIcon()
+    for n in (16, 24, 32, 48, 64, 128, 256):
+        icon.addFile(str(Path(__file__).parent / "data" / "icons" / f"3dopenview-{n}.png"))
+    app.setWindowIcon(icon)
     modelinfo.LogHub.get()
     win = MainWindow()
     if args.level:
@@ -876,4 +939,6 @@ def main(argv=None) -> int:
     win.show()
     if args.files:
         win.open_files(args.files)
+    else:
+        win.show_welcome(True)
     return app.exec()

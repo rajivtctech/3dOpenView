@@ -558,11 +558,11 @@ class Controller(QObject):
         elif k == "--list-bindings":
             if not self.engine:
                 return
-            if not self.vp.current_files:
-                # libf3d 4.0.1 segfaults documenting some bindings (e.g. Y) with an empty
-                # scene, so only ask once a model is loaded.
-                self.infoRequested.emit(s.label, "<p>Open a model first: F3D describes each "
-                                        "shortcut against the loaded model.</p>")
+            if not getattr(self.vp, "rendered", False):
+                # libf3d 4.0.1 segfaults documenting bindings before its first render
+                # (upstream/FINDINGS.md #5); after any frame it works, even with no model.
+                self.infoRequested.emit(s.label, "<p>The 3D view is still starting; try "
+                                        "again in a moment.</p>")
                 return
             it = self.engine.interactor
             parts = []

@@ -151,9 +151,10 @@ def test_frame_rate_live(ctl, fake_vp):
 def test_actions_emit_info(ctl, fake_vp):
     got = []
     ctl.infoRequested.connect(lambda t, b: got.append((t, b)))
-    ctl.apply("--list-bindings", True)  # no model yet: must not crash
-    assert "Open a model first" in got.pop()[1]
+    ctl.apply("--list-bindings", True)  # before the first frame: must not crash (FINDINGS #5)
+    assert "still starting" in got.pop()[1]
     fake_vp.load(str(DATA / "lblock.stl"))
+    fake_vp.render()                    # the real view has drawn a frame by now
     for k in ("--version", "--list-readers", "--list-bindings", "--list-rendering-backends",
               "--help"):
         ctl.apply(k, True)

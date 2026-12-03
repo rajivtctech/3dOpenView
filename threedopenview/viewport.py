@@ -81,7 +81,8 @@ class F3DViewport(QOpenGLWidget):
         self._ops: list = []  # engine work deferred to paintGL (see _defer)
         self._post: list = []
         self._quiet_start = False
-        self._tick_failed = False  # engine work to run after the next rendered frame
+        self._tick_failed = False
+        self.rendered = False  # True once F3D has drawn a frame (binding docs need it)  # engine work to run after the next rendered frame
         # No alpha channel in the widget framebuffer: VTK leaves background alpha at 0,
         # which Qt would otherwise composite as transparent (M0 problem 2).
         self.setTextureFormat(GL_RGB8)
@@ -236,6 +237,7 @@ class F3DViewport(QOpenGLWidget):
                 op()
             self._refresh_camera()
             self.engine.window.render()
+            self.rendered = True
             if self._quiet_start:
                 self._quiet_start = False
                 f3d.Log.set_verbose_level(f3d.Log.DEBUG)

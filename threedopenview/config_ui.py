@@ -575,4 +575,14 @@ def add_settings_menu(window) -> QMenu:
     m.addSeparator()
     window.preset_menu = PresetMenu(window)
     m.addMenu(window.preset_menu)
+    m.addSeparator()
+    dv = QAction("Default 3D &Viewer…", window)
+    dv.setToolTip("Open 3D files with 3dOpenView when you double-click them")
+
+    def default_viewer():
+        from .integration_ui import DefaultViewerDialog
+        DefaultViewerDialog(window).exec()
+
+    dv.triggered.connect(default_viewer)
+    m.addAction(dv)
     return m

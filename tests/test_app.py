@@ -10,13 +10,6 @@ from pathlib import Path
 DATA = Path(__file__).parent / "data"
 
 
-@pytest.fixture
-def win(qapp, tmp_path):
-    prefs = QSettings(str(tmp_path / "prefs.ini"), QSettings.Format.IniFormat)
-    w = MainWindow(prefs)
-    yield w
-    w.close()
-    w.deleteLater()
 
 
 def _expected(level):
@@ -150,8 +143,17 @@ def _live(win, qapp, model="lblock.stl"):
     for _ in range(5):
         qapp.processEvents()
     win.viewport.grabFramebuffer()
+    loaded = []
+    win.viewport.fileLoaded.connect(loaded.append)
     win.open_files([str(DATA / model)])
-    for _ in range(5):
+    import time
+    end = time.monotonic() + 30
+    while not loaded and time.monotonic() < end:   # the load starts after a short delay
+        qapp.processEvents()
+        win.viewport.grabFramebuffer()
+        time.sleep(0.01)
+    assert loaded, "the model did not load"
+    for _ in range(3):
         qapp.processEvents()
     win.viewport.grabFramebuffer()
 

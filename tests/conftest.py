@@ -25,6 +25,7 @@ class FakeViewport:
     so the controller can be tested headless. run() executes immediately."""
 
     def __init__(self):
+        self.rendered = False
         import f3d
         from PySide6.QtCore import QObject, Signal
 
@@ -69,6 +70,7 @@ class FakeViewport:
 
     def after_render(self, op):
         self.engine.window.render()
+        self.rendered = True
         op()
 
     def reload(self, keep_camera=True):
@@ -107,6 +109,7 @@ class FakeViewport:
 
     def render(self):
         self.engine.window.render()
+        self.rendered = True
         return self.engine.window.render_to_image()
 
 
@@ -119,3 +122,15 @@ def fake_vp(qapp):
 def ctl(fake_vp):
     from threedopenview.controller import Controller
     return Controller(fake_vp)
+
+
+@pytest.fixture
+def win(qapp, tmp_path):
+    from PySide6.QtCore import QSettings
+
+    from threedopenview.app import MainWindow
+    prefs = QSettings(str(tmp_path / "prefs.ini"), QSettings.Format.IniFormat)
+    w = MainWindow(prefs)
+    yield w
+    w.close()
+    w.deleteLater()
