@@ -149,9 +149,15 @@ def test_define_and_reset(ctl, fake_vp):
     assert o["ui.cheatsheet"] and o["render.grid.enable"] and o["render.grid.subdivisions"] == 10
 
 
-def test_relative_files_resolved_against_cwd(ctl, tmp_path):
-    _, files = ctl.apply_command("f3d model.stl sub/b.obj", cwd=str(tmp_path))
-    assert files == [str(tmp_path / "model.stl"), str(tmp_path / "sub/b.obj")]
+def test_relative_files_resolved_like_f3d(ctl, tmp_path, monkeypatch):
+    (tmp_path / "next_to_model.stl").write_text("x")
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / "here.stl").write_text("x")
+    monkeypatch.chdir(work)
+    _, files = ctl.apply_command("f3d here.stl next_to_model.stl missing.stl", cwd=str(tmp_path))
+    assert files == [str(work / "here.stl"), str(tmp_path / "next_to_model.stl"),
+                     str(work / "missing.stl")]
 
 
 def test_unbalanced_quote_is_an_error():

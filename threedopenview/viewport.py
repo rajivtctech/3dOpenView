@@ -2,6 +2,7 @@
 """F3D's renderer inside a Qt widget (proven in M0, spike/M0_RESULTS.md)."""
 from __future__ import annotations
 
+import sys
 import time
 from pathlib import Path
 
@@ -79,7 +80,8 @@ class F3DViewport(QOpenGLWidget):
         self._last_cam_pos = None
         self._ops: list = []  # engine work deferred to paintGL (see _defer)
         self._post: list = []
-        self._quiet_start = False  # engine work to run after the next rendered frame
+        self._quiet_start = False
+        self._tick_failed = False  # engine work to run after the next rendered frame
         # No alpha channel in the widget framebuffer: VTK leaves background alpha at 0,
         # which Qt would otherwise composite as transparent (M0 problem 2).
         self.setTextureFormat(GL_RGB8)
@@ -259,7 +261,15 @@ class F3DViewport(QOpenGLWidget):
         if not self.engine:
             return
         now = time.monotonic()
-        self.engine.interactor.trigger_event_loop(now - self._last)
+        try:
+            self.engine.interactor.trigger_event_loop(now - self._last)
+        except Exception as exc:  # report once in the F3D log pane, keep running
+            if not self._tick_failed:
+                self._tick_failed = True
+                msg = (f"3dOpenView: F3D's event loop failed ({type(exc).__name__}: {exc}). "
+                       "If the view looks wrong, reopen the file (F5).")
+                print(msg, file=sys.stderr)
+                modelinfo.LogHub.get().line.emit("ERROR", msg)
         self._last = now
         self.update()
 

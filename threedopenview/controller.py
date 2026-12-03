@@ -99,6 +99,18 @@ def parse_direction(text: str) -> list[float]:
     return parse_numbers(text, 3)
 
 
+def resolve_input(name: str, also: str | None = None) -> str:
+    """A file named in a command: relative to the working folder, as f3d does; if it is
+    not there but is next to the open file (`also`), that one."""
+    p = Path(name).expanduser()
+    if p.is_absolute():
+        return str(p)
+    here = Path.cwd() / p
+    if not here.exists() and also and (Path(also) / p).exists():
+        return str(Path(also) / p)
+    return str(here)
+
+
 class Controller(QObject):
     changed = Signal()                  # any state change: refresh rows + command bar
     message = Signal(str)               # short status-bar message
@@ -327,8 +339,7 @@ class Controller(QObject):
         problems += [f"{a}: an action, not a setting (use the Help menu)" for a in parsed.actions]
         items = [(k, Text(v)) for k, v in parsed.values]
         problems += self.apply_values(items, base="f3d", resets=parsed.resets)
-        base = Path(cwd) if cwd else Path.cwd()
-        files = [str(f if Path(f).is_absolute() else base / f) for f in parsed.files]
+        files = [resolve_input(f, cwd) for f in parsed.files]
         return problems, files
 
     def _apply_engine(self, s, value) -> bool:
