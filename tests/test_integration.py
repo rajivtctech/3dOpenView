@@ -124,7 +124,8 @@ def test_self_test_passes(tmp_path):
     r = subprocess.run([sys.executable, "-m", "threedopenview", "--self-test", str(report)],
                        capture_output=True, text=True, timeout=300, env=env,
                        cwd=Path(__file__).parent.parent)
-    text = report.read_text()
+    assert report.exists(), f"exit {r.returncode}, no report:\n{r.stderr[-3000:]}"
+    text = report.read_text(encoding="utf-8")
     assert r.returncode == 0, text + r.stderr[-2000:]
     assert text.strip().endswith("RESULT: PASS")
 

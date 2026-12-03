@@ -247,11 +247,11 @@ def unregister_linux() -> list[str]:
     # defaults that pointed at us fall back to the next handler; drop our lines
     cfg = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "mimeapps.list"
     if cfg.exists():
-        lines = cfg.read_text().splitlines()
+        lines = cfg.read_text(encoding="utf-8").splitlines()
         kept = [ln for ln in lines if not ln.endswith(f"={APP_ID}.desktop")]
         kept = [ln.replace(f"{APP_ID}.desktop;", "") for ln in kept]
         if kept != lines:
-            cfg.write_text("\n".join(kept) + "\n")
+            cfg.write_text("\n".join(kept) + "\n", encoding="utf-8")
             report.append(f"removed 3dOpenView defaults from {cfg}")
     _run(["update-mime-database", str(home / "mime")], report)
     _run(["update-desktop-database", str(home / "applications")], report)

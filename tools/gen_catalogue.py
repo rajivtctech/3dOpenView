@@ -120,7 +120,7 @@ def _attrs(a: str) -> dict:
 def parse_libf3d_doc(path: Path) -> dict[str, dict]:
     heading = re.compile(r"^### `([a-z0-9_.]+)` \((.*)\)\s*$")
     out = {}
-    for m, section, body in _split_sections(path.read_text(), heading, stop="Domains"):
+    for m, section, body in _split_sections(path.read_text(encoding="utf-8"), heading, stop="Domains"):
         name = m.group(1)
         d = _attrs(m.group(2))
         d["doc_section"] = section
@@ -137,7 +137,7 @@ def parse_libf3d_doc(path: Path) -> dict[str, dict]:
 def parse_cli_doc(path: Path) -> list[dict]:
     heading = re.compile(r"^### (`-.*?)(?: \((.*)\))?\s*$")
     out = []
-    for m, section, body in _split_sections(path.read_text(), heading,
+    for m, section, body in _split_sections(path.read_text(encoding="utf-8"), heading,
                                             stop="Rendering options precedence"):
         flags = re.findall(r"`([^`]+)`", m.group(1))
         long_ = next((f for f in flags if f.startswith("--")), flags[0])
@@ -226,7 +226,7 @@ def build() -> tuple[dict, list[str]]:
 def parse_mouse(path: Path) -> list[str]:
     """F3D's '3D mouse interactions' list, as plain sentences (for the shortcut sheet)."""
     out, inside = [], False
-    for ln in path.read_text().splitlines():
+    for ln in path.read_text(encoding="utf-8").splitlines():
         if ln.startswith("## "):
             inside = ln.strip() == "## 3D mouse interactions"
             continue
@@ -248,11 +248,11 @@ def main(argv=None) -> int:
         print(("ERROR: " if p in fatal else "note:  ") + p, file=sys.stderr)
     text = json.dumps(data, indent=1, ensure_ascii=False, sort_keys=False) + "\n"
     if args.check:
-        same = OUT.exists() and OUT.read_text() == text
+        same = OUT.exists() and OUT.read_text(encoding="utf-8") == text
         print("catalogue up to date" if same else "catalogue OUT OF DATE: run tools/gen_catalogue.py")
         return 0 if same and not fatal else 1
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(text)
+    OUT.write_text(text, encoding="utf-8")
     n_lib, n_cli = len(data["libf3d_options"]), len(data["cli_options"])
     n_map = sum(1 for c in data["cli_options"] if c["libf3d"])
     print(f"wrote {OUT.relative_to(ROOT)}: {n_lib} libf3d options, {n_cli} CLI options "
