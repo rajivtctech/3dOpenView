@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Document | SPEC.md |
-| Revision | 1.1 — M0 results folded in (2026-12-03) |
+| Revision | 1.2 — F-2a Z-up default added (2026-12-03) |
 | Date | 2026-12-03 |
 | Author | Rajiv Tyagi, T&C Technology |
 | Licence of the product | GNU GPL v3.0 or later |
@@ -59,6 +59,12 @@ Python bindings, `libf3d` 4.x), with F3D's mouse/keyboard interaction unchanged.
 **F-2 Open files.** File > Open, drag-and-drop, recent files, command-line file arguments,
 multi-file groups (F3D's `--multi-file-mode`). Format list taken from F3D's reader list at
 run time, never hard-coded.
+
+**F-2a Up direction.** Files open **Z-up** (CAD, 3D-printing and engineering convention),
+except formats whose specification or usual exporters are Y-up — glTF/GLB, USD, FBX, VRM,
+VRML/X3D, COLLADA, OBJ — which open Y-up (F3D's own default is Y-up for everything). An
+always-visible **Up** selector (±X/±Y/±Z) changes it live, and the choice shows in the
+command bar as `--up=…`. Agreed 2026-12-03 after the M0 hands-on test.
 
 **F-3 Settings panels.** All F3D options, grouped as F3D groups them and reworded by task:
 

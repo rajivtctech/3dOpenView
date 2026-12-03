@@ -18,7 +18,8 @@ import f3d
 from PySide6.QtCore import QPointF, Qt, QTimer
 from PySide6.QtGui import QGuiApplication, QImage, QOpenGLContext, QSurfaceFormat
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
-from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (QApplication, QComboBox, QHBoxLayout, QLabel, QMainWindow,
+                               QVBoxLayout, QWidget)
 
 I = f3d.Interactor
 
@@ -39,6 +40,18 @@ _KEYSYMS = {
 }
 
 
+# Which way is "up" when a file is opened. F3D's own default is +Y (the glTF / games
+# convention), but engineering formats and CAD tools are Z-up, and a CAD part shown Y-up
+# lies on its side. Formats whose specification or usual exporters say Y-up keep +Y;
+# everything else opens Z-up. The user can always change it (Up selector).
+Y_UP_EXTENSIONS = {".gltf", ".glb", ".usd", ".usda", ".usdc", ".usdz", ".fbx", ".vrm",
+                   ".wrl", ".vrml", ".x3d", ".dae", ".obj"}
+
+
+def default_up(path: str | None) -> str:
+    return "+Y" if path and Path(path).suffix.lower() in Y_UP_EXTENSIONS else "+Z"
+
+
 def _proc_address(name) -> int:
     """get_proc_address callback for libf3d: resolve GL symbols via Qt's current context."""
     ctx = QOpenGLContext.currentContext()
@@ -55,6 +68,7 @@ class F3DViewport(QOpenGLWidget):
         super().__init__(parent)
         self.engine: f3d.Engine | None = None
         self._model = model
+        self.up = default_up(model)
         self._last = time.monotonic()
         self.init_error: str | None = None
         self.gl_info: dict = {}
@@ -90,12 +104,21 @@ class F3DViewport(QOpenGLWidget):
             o["render.grid.enable"] = True
             o["render.effect.antialiasing.mode"] = "fxaa"
             o["ui.filename"] = True
+            o["scene.up_direction"] = self.up  # must be set before loading for the first view
             if self._model:
                 self.engine.scene.add(self._model)
             self._timer.start(16)
         except Exception as exc:  # report, don't crash (SPEC 4: graphics fallback)
             self.init_error = f"{type(exc).__name__}: {exc}"
             self.engine = None
+
+    def set_up(self, up: str):
+        """Change the up direction live; libf3d re-orients the loaded model immediately."""
+        self.up = up
+        if self.engine:
+            self.engine.options["scene.up_direction"] = up
+            self.engine.window.camera.reset_to_bounds()
+            self.update()
 
     def resizeGL(self, w, h):
         if self.engine:
@@ -335,8 +358,32 @@ def main(argv=None) -> int:
     lay.setContentsMargins(0, 0, 0, 0)
     vp = F3DViewport(args.model)
     lay.addWidget(vp, 1)
-    status = QLabel(f"F3D {f3d.__version__}  ·  Qt platform: {QGuiApplication.platformName()}")
-    lay.addWidget(status)
+    bar = QHBoxLayout()
+    bar.setContentsMargins(6, 2, 6, 2)
+    bar.addWidget(QLabel("Up:"))
+    up_box = QComboBox()
+    for label, value in (("Z up (CAD, 3D printing)", "+Z"), ("Y up (glTF, games)", "+Y"),
+                         ("X up", "+X"), ("−Z up", "-Z"), ("−Y up", "-Y"), ("−X up", "-X")):
+        up_box.addItem(label, value)
+    up_box.setCurrentIndex(up_box.findData(vp.up))
+    bar.addWidget(up_box)
+    cmd = QLabel()
+    cmd.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+    bar.addWidget(cmd, 1)
+    bar.addWidget(QLabel(f"F3D {f3d.__version__}  ·  {QGuiApplication.platformName()}"))
+    lay.addLayout(bar)
+
+    def show_cmd():
+        model = f" {args.model}" if args.model else ""
+        cmd.setText(f"  Equivalent:  <code>f3d --up={vp.up}{model}</code>")
+
+    def on_up(i):
+        vp.set_up(up_box.itemData(i))
+        show_cmd()
+        vp.setFocus()
+
+    up_box.currentIndexChanged.connect(on_up)
+    show_cmd()
     win.setCentralWidget(central)
     win.resize(1000, 700)
     win.show()
