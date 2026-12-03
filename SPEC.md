@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Document | SPEC.md |
-| Revision | 1.6 — M4 results folded in (2026-12-03) |
+| Revision | 1.7 — F-12 added (Rajiv, 2026-12-03); M5 results folded in |
 | Date | 2026-12-03 |
 | Author | Rajiv Tyagi, T&C Technology |
 | Licence of the product | GNU GPL v3.0 or later |
@@ -108,6 +108,20 @@ generated from F3D's own binding list, link to the User Guide.
 
 **F-11 Self-test.** `--self-test` and `--version` switches on the GUI executable
 (Sherpa pattern) for support and CI.
+
+**F-12 Default viewer** (added 2026-12-03 at Rajiv's request). 3dOpenView can be set up as
+the viewer that opens 3D files on double-click, per user, without administrator rights:
+*Settings › Default 3D Viewer…* (choose file types) and `--register-viewer [--set-default]`
+/ `--unregister-viewer` (used by the Linux `install.sh`). The file types come from F3D's own
+readers (picture formats and over-generic extensions such as `.bin` excluded).
+- *Linux:* desktop entry with the MIME types, icons, MIME definitions for formats the system
+  does not know, `xdg-mime default`. A type the system already knows as 3D is used as is;
+  an extension the system uses for something else (`.3ds` Nintendo ROMs, `.abc` music) is
+  left alone unless the user ticks it (`.obj` is ticked by default: shared-mime-info calls it
+  a TGIF drawing).
+- *Windows:* per-user ProgID, *Open with* entries and a registered application with
+  capabilities. Windows 10/11 do not let a program make itself the default silently, so
+  "set default" opens *Settings › Default apps* at 3dOpenView for the user to confirm.
 
 ### 3.2 Out of scope (v1.0)
 
@@ -234,6 +248,11 @@ Opening a file and batch rendering run off the UI thread. Target: UI never froze
 more than 100 ms by our code; a large model may take as long as F3D takes, with a
 progress indicator and Cancel.
 
+*Status at M5:* loading shows a busy cursor and "Opening…" before F3D takes the thread;
+a large model still freezes the window while F3D reads it. libf3d loads in the GL thread
+and offers no cancellable background load, so this stays a known limitation for v1.0
+(listed in the User Guide).
+
 *Status at M4:* met for rendering to files: Save Image and Batch Render run in a separate
 worker process (`3dopenview --batch-worker JOB`) with its own offscreen F3D engine, report
 progress line by line, and Cancel ends the process (a half-written image never keeps its
@@ -283,7 +302,7 @@ or quotation, so the costing-sheet rule is waived (as for Sherpa and DigiPotLab)
 | M2 | Open files, settings panels F-3 live, info and log panes. | Changing any control changes the viewport. **DONE 2026-12-03** — `tools/visual_check.py` on Wayland: 79 of 98 options change the view; the other 19 are listed with the reason (13 have no still-picture effect, e.g. mouse behaviour; 3 need data the test models lack; 3 need a module the PyPI build lacks). Live CLI-only settings (camera, animation time, frame rate, watch, plugins, file groups, info actions) covered by unit tests; 77 tests green. |
 | M3 | Command bar both ways (F-4), config files (F-5), presets (F-8). | Round-trip tests: GUI → command → GUI identical. **DONE 2026-12-03** — round trip identical (command, every engine value, CLI-only state) for each of the 151 settings on its own (except `--load-plugins`, which needs a real plugin; -D/-R are understood only in pasted commands) and for a combined state; settings file save → reset → load identical. Settings menu: load/save/edit settings files, where f3d looks, 3 built-in presets + own presets. 252 tests green. |
 | M4 | Render to image (F-6), batch + turntable (F-7). | 50-model batch completes, cancellable. **DONE 2026-12-03** — 50-model batch (4 formats) completes in 3.6 s at 200×150 with progress for every model; cancel after 3 models stops within 3 s, no partial images (`tests/test_batch.py`). File → Save Image (any size up to 16384 px, current camera or front/back/left/right/top/bottom/isometric, transparent background) and File → Batch Render (folder or list, per-file or forced Up, turntable N images around the model's up axis, skip existing); View → Camera views for the live view. 268 tests green. |
-| M5 | Welcome, help, shortcuts sheet, self-test, packaging, CI release builds. | Clean install on Windows 11 VM and Linux. |
+| M5 | Welcome, help, shortcuts sheet, self-test, packaging, CI release builds. | Clean install on Windows 11 VM and Linux. **Linux DONE 2026-12-03:** PyInstaller folder build (442 MB, tar.gz 157 MB) installed in a bare Ubuntu 26.04 container with `install.sh --default`: self-test PASS on Mesa llvmpipe, `xdg-mime` default for model/stl = 3dopenview.desktop, uninstall clean. Welcome screen with sample model, Help (User Guide F1, shortcut sheet from F3D's bindings and mouse docs, Report a Problem, About), `--self-test` (8 checks), icon, F-12 default viewer. 278 tests. *Open:* CI runs and the Windows 11 VM install (needs the CI-built zip). |
 | M6 | User Guide complete, v1.0 release. | Guide covers every panel and option. |
 
 ## 9. Open questions
@@ -293,5 +312,5 @@ or quotation, so the costing-sheet rule is waived (as for Sherpa and DigiPotLab)
 | O-1 | Product name. | **Resolved 2026-12-03: 3dOpenView.** Checked free on PyPI and GitHub that day ("OpenView3D" was rejected: an unrelated Qt 3D viewer of that name exists on GitHub). Tell the F3D maintainers about the project before v1.0. |
 | O-2 | Engine: embed `libf3d` (live viewport inside our window) or drive the `f3d` executable (separate F3D window, GUI is only a launcher/command builder). | **Agreed: embed.** It is what makes it a real application. Command bar still gives the CLI. Fallback to the launcher approach only if M0 fails on a platform. |
 | O-3 | Public GitHub repo from the start (as Sherpa, sslOpenCrypt), or local until v0.1? | **Agreed:** local until M1 passes, then public under rajivtctech. **Nothing is pushed without your go-ahead.** |
-| O-4 | Linux package format: tar.gz (Sherpa), AppImage (sslOpenCrypt), or both? | **Agreed:** tar.gz first; AppImage at M5 if PyInstaller cooperates. |
+| O-4 | Linux package format: tar.gz (Sherpa), AppImage (sslOpenCrypt), or both? | **Agreed:** tar.gz first; AppImage at M5 if PyInstaller cooperates. *M5:* tar.gz with `install.sh`/`uninstall.sh`; AppImage deferred (the folder build and per-user registration already cover install and default viewer; an AppImage would need its own registration path). Builds are PyInstaller *folder* builds, not single files, because the batch worker starts a second copy of the program. |
 | O-5 | Also support older system F3D 3.x CLI syntax in the command bar? | **Agreed:** no — target the bundled 4.x engine only; warn about mismatch (§4). |

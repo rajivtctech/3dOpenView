@@ -1,0 +1,108 @@
+name: Release builds
+
+# PyInstaller can't cross-compile, so each build is made on the OS it targets. Every push
+# to main produces test builds (workflow artifacts); a v* tag also publishes a release.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # 22.04: the build needs the build host's glibc (2.35) or newer
+          - os: ubuntu-22.04
+            label: linux-x86_64
+            artifact: 3dOpenView-linux-x86_64
+          - os: windows-latest
+            label: windows-x64
+            artifact: 3dOpenView-windows-x64
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: pyvista/setup-headless-display-action@v4
+      - name: Qt runtime libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 libfontconfig1 libdbus-1-3 libxcb-cursor0
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install . pyinstaller
+      - name: Build
+        run: pyinstaller --clean --noconfirm packaging/3dopenview.spec
+
+      - name: Self-test the build (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          ./dist/3dopenview/3dopenview --version
+          ./dist/3dopenview/3dopenview --self-test
+      - name: Self-test the build (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # a windowed exe has no console: the report goes to a file
+          $p = Start-Process -FilePath dist\3dopenview\3dopenview.exe -ArgumentList '--self-test','report.txt' -Wait -PassThru
+          Get-Content report.txt
+          if ($p.ExitCode -ne 0) { exit 1 }
+
+      - name: Package (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p pkg/${{ matrix.artifact }}
+          cp -r dist/3dopenview packaging/linux/install.sh packaging/linux/uninstall.sh LICENSE README.md pkg/${{ matrix.artifact }}/
+          tar -C pkg -czf ${{ matrix.artifact }}.tar.gz ${{ matrix.artifact }}
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory pkg | Out-Null
+          Copy-Item -Recurse dist\3dopenview pkg\3dOpenView
+          Copy-Item LICENSE, README.md pkg\3dOpenView\
+          Compress-Archive -Path pkg\3dOpenView -DestinationPath ${{ matrix.artifact }}.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            ${{ matrix.artifact }}.tar.gz
+            ${{ matrix.artifact }}.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Publish release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          generate_release_notes: true
+          prerelease: ${{ startsWith(github.ref_name, 'v0.0') }}
+          body: |
+            Standalone builds of **3dOpenView**, a graphical front end for the F3D 3D viewer. No Python needed.
+
+            | File | For |
+            |---|---|
+            | `3dOpenView-windows-x64.zip` | Windows 10/11, 64-bit: unzip and run `3dOpenView\3dopenview.exe` |
+            | `3dOpenView-linux-x86_64.tar.gz` | Linux x86-64, glibc 2.35+: unpack and run `./install.sh` (or `./install.sh --default`) |
+
+            To open 3D files with 3dOpenView by double-click: **Settings › Default 3D Viewer…** in the program.
+            The builds are **not code-signed**; Windows SmartScreen may warn on first start (*More info* → *Run anyway*).
+            Check a build with `3dopenview --self-test` (Windows: `3dopenview.exe --self-test report.txt`).

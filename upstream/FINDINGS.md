@@ -1,6 +1,6 @@
 # F3D behaviours found while building 3dOpenView — fact sheet
 
-Facts for Rajiv to write upstream reports from, **in his own words**. F3D's AI policy
+Facts to write upstream reports from, in the reporter's own words. F3D's AI policy
 (`AI_POLICY.md`) does not accept AI-written issue or PR text, nor agentic-AI submissions;
 this sheet is a list of facts, not a draft. Disclose in any report that an AI tool helped
 find or reproduce the behaviour (the policy asks for that disclosure).
@@ -48,7 +48,7 @@ Run one check: `python upstream/f3d_checks.py tests/data/wavy_arrays.vtk --only 
 
 ## Build used for the master check
 
-`~/build/f3d-check`: F3D master shallow clone, minimal VTK 9.7.2 (only F3D's modules,
+A separate build folder: F3D master shallow clone, minimal VTK 9.7.2 (only F3D's modules,
 installed to `vtk-install/`), F3D built with `F3D_BINDINGS_PYTHON=ON`,
 `F3D_PLUGIN_BUILD_HDF=OFF`. Nothing installed system-wide. Run with
 `PYTHONPATH=f3d-build LD_LIBRARY_PATH=f3d-build/lib:vtk-install/lib venv/bin/python …`.

@@ -144,8 +144,12 @@ def camera_state(camera) -> dict:
 
 # --- worker ---------------------------------------------------------------------------------
 def emit(event: str, **data) -> None:
-    sys.stdout.write(PREFIX + json.dumps({"event": event, **data}) + "\n")
-    sys.stdout.flush()
+    line = PREFIX + json.dumps({"event": event, **data}) + "\n"
+    if sys.stdout is not None:
+        sys.stdout.write(line)
+        sys.stdout.flush()
+    else:  # a windowed Windows build has no sys.stdout, but the pipe handle is there
+        os.write(1, line.encode("utf-8"))
 
 
 def _save(image, path: Path) -> None:

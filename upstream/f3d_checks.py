@@ -166,7 +166,7 @@ def main(argv):
         ok, detail = fn(model)
         print(f"{'OK ' if ok else 'BUG'} {fn.__name__}: {detail}")
         return 0
-    print(f"libf3d {f3d.__version__} ({f3d.__file__})")
+    print(f"libf3d {f3d.__version__} ({'local build' if 'site-packages' not in f3d.__file__ else 'PyPI wheel'})")
     for c in CHECKS:
         r = subprocess.run([sys.executable, __file__, model, "--only", c.__name__],
                            capture_output=True, text=True, timeout=120)

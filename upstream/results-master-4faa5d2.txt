@@ -1,4 +1,4 @@
-libf3d 4.0.1 (/home/rajiv/build/f3d-check/f3d-build/f3d/__init__.py) — F3D master 4faa5d2 (2026-12-02), local build, VTK 9.7.2
+libf3d 4.0.1 (local build) — F3D master 4faa5d2 (2026-12-02), local build, VTK 9.7.2
 BUG horizontal_orbit: render after the drag vs. same camera set by API
 BUG unset_model_color: after options.reset vs. never set
 BUG unset_orthographic: after options.reset vs. never set

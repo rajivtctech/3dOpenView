@@ -1,4 +1,4 @@
-libf3d 4.0.1 (/home/rajiv/Documents/3dOpenView/.venv/lib/python3.14/site-packages/f3d/__init__.py)
+libf3d 4.0.1 (PyPI wheel)
 BUG horizontal_orbit: render after the drag vs. same camera set by API
 BUG unset_model_color: after options.reset vs. never set
 BUG unset_orthographic: after options.reset vs. never set
