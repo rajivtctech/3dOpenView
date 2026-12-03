@@ -133,8 +133,9 @@ def test_preset_names_are_checked():
 
 def test_f3d_config_locations_include_user_dir():
     places = [p for p, _ in config.f3d_config_files()]
-    assert any(str(p).endswith("f3d/config.json") for p in places)
-    assert any(str(p).endswith("f3d/config.d") for p in places)
+    tails = [tuple(Path(p).parts[-2:]) for p in places]   # "\\" on Windows, "/" elsewhere
+    assert ("f3d", "config.json") in tails
+    assert ("f3d", "config.d") in tails
 
 
 def test_preset_keeps_camera_and_model_settings(ctl, fake_vp):
