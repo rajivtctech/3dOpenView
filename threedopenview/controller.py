@@ -5,7 +5,7 @@
   shortcuts (E, G …) and the panels never disagree.
 - CLI-only settings are stored here. Some act live (camera placement, animation time,
   file watching, plugins, log detail, info actions); the rest are "command only": they go
-  into the f3d command and matter when f3d runs or an image is saved (M4).
+  into the f3d command and matter when f3d runs or an image is saved.
 """
 from __future__ import annotations
 
@@ -35,13 +35,13 @@ LIVE_KEYS = set(CAMERA_KEYS) | {
 
 # Command-only settings: where they take effect (shown in the panel row).
 COMMAND_ONLY_WHERE = {
-    "--output": "Save image (M4)", "--no-background": "Save image (M4)",
-    "--resolution": "Save image (M4)", "--screenshot-filename": "the f3d window (F12)",
+    "--output": "Save Image", "--no-background": "Save Image",
+    "--resolution": "Save Image", "--screenshot-filename": "the f3d window (F12)",
     "--output-video": "f3d command", "--video-encoder": "f3d command",
     "--video-bitrate": "f3d command", "--video-low-latency": "f3d command",
-    "--config": "Settings files (M3)", "--no-config": "Settings files (M3)",
-    "--load-statefile": "Settings files (M3)", "--save-statefile": "Settings files (M3)",
-    "--statefile-filename": "Settings files (M3)", "--no-cache": "f3d command",
+    "--config": "Settings files", "--no-config": "Settings files",
+    "--load-statefile": "Settings files", "--save-statefile": "Settings files",
+    "--statefile-filename": "Settings files", "--no-cache": "f3d command",
     "--position": "the f3d window", "--rendering-backend": "f3d command",
     "--define": "f3d command", "--reset": "f3d command", "--no-render": "f3d command",
     "--command-script": "f3d command", "--reference": "f3d command",

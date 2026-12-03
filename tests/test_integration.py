@@ -95,7 +95,8 @@ def test_windows_plan():
     src = ig.windows_plan([r"C:\Py\pythonw.exe", "-m", "threedopenview"], ["stl"])
     assert not any("\\Applications\\" in k for k, _, _ in src)
     trees, values = ig.windows_removal(["stl"])
-    assert fr"{cls}\3dOpenView.Model" in trees and ig.VENDOR_KEY in trees
+    assert fr"{cls}\3dOpenView.Model" in trees and ig.CAPABILITIES in trees
+    assert ig.VENDOR_KEY not in trees      # it also holds the program's preferences
     assert (fr"{cls}\.stl\OpenWithProgids", "3dOpenView.Model") in values
 
 

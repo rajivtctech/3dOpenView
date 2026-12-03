@@ -17,7 +17,11 @@ ROOT = Path(SPECPATH).parent  # noqa: F821 (provided by PyInstaller)
 WINDOWS = sys.platform == "win32"
 
 datas = [(str(ROOT / "threedopenview" / "data"), "threedopenview/data"),
-         (str(ROOT / "threedopenview" / "help"), "threedopenview/help")]
+         (str(ROOT / "threedopenview" / "help"), "threedopenview/help"),
+         # the User Guide, for Help › User Guide without a network (help_ui.guide_target)
+         (str(ROOT / "docs" / "user-guide" / "USER_GUIDE.html"), "threedopenview/docs"),
+         (str(ROOT / "docs" / "user-guide" / "guide.css"), "threedopenview/docs"),
+         (str(ROOT / "docs" / "user-guide" / "images"), "threedopenview/docs/images")]
 # F3D: its plugins (share/f3d/plugins/*.json) and the libraries it loads at run time.
 datas += collect_data_files("f3d", include_py_files=False)
 binaries = collect_dynamic_libs("f3d")

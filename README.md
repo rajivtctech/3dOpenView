@@ -14,7 +14,7 @@ window takes on that state.
 - Can be made the default viewer for 3D files on Linux and Windows
   (*Settings › Default 3D Viewer…*).
 
-Status: pre-release (0.0.x). See `SPEC.md` for the specification and milestone plan.
+Status: 1.0. The **User Guide** (beginner to expert) is in `docs/user-guide/`: [read it online](docs/user-guide/USER_GUIDE.md), or as PDF (A4, A5, B5) from the release page. It is also inside the program (Help › User Guide, F1). `SPEC.md` holds the specification; `CHANGELOG.md` the changes.
 
 Licence: GNU GPL v3.0 or later (`LICENSE`). F3D (BSD-3-Clause) is a separate project;
 3dOpenView uses it through the official `f3d` Python package and is not affiliated with it.
@@ -44,5 +44,8 @@ Python 3.12 or newer.
     .venv/bin/python -m pytest                  # tests (most run offscreen)
     .venv/bin/python tools/gen_catalogue.py     # regenerate the option catalogue after an F3D upgrade
     .venv/bin/pyinstaller --clean --noconfirm packaging/3dopenview.spec   # folder build in dist/
+    .venv/bin/python docs/tools/gen_reference.py   # refresh the guide's reference chapters
+    QT_QPA_PLATFORM=offscreen .venv/bin/python docs/tools/make_screenshots.py   # guide pictures
+    docs/user-guide/build_guide.sh                 # guide HTML + PDFs (needs pandoc, WeasyPrint)
 
 `upstream/` holds plain-libf3d reproducers for the F3D behaviours 3dOpenView works around.

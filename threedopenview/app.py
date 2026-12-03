@@ -128,6 +128,7 @@ class SettingRow(QFrame):
         outer.setSpacing(1)
         top = QHBoxLayout()
         self.title = QLabel(f"<b>{html.escape(s.label)}</b>")
+        self.title.setWordWrap(True)   # long names wrap instead of widening the panel
         top.addWidget(self.title, 1)
         if self.mode == "special":
             self.editor = QLabel("<i>for pasted commands</i>")
@@ -176,6 +177,7 @@ class SettingRow(QFrame):
         if self.missing:
             foot.append(f"<i>not available: this F3D build has no {self.missing} module</i>")
         flag = QLabel(" · ".join(foot))
+        flag.setWordWrap(True)
         flag.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         flag.setStyleSheet("color: palette(placeholder-text); font-size: small;")
         outer.addWidget(flag)
@@ -564,7 +566,7 @@ class MainWindow(QMainWindow):
         m_file.addAction(act_batch)
         m_file.addSeparator()
         act_quit = QAction("&Quit", self)
-        act_quit.setShortcut(QKeySequence.StandardKey.Quit)
+        act_quit.setShortcut("Ctrl+Q")   # the standard Quit key is empty on Windows
         act_quit.triggered.connect(self.close)
         m_file.addAction(act_quit)
 
@@ -891,7 +893,7 @@ class MainWindow(QMainWindow):
         super().closeEvent(e)
 
 
-def main(argv=None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="3dopenview",
                                  description="A graphical front end for the F3D viewer.")
     ap.add_argument("files", nargs="*", help="model files or folders to open")
@@ -907,7 +909,11 @@ def main(argv=None) -> int:
     ap.add_argument("--unregister-viewer", action="store_true",
                     help="remove what --register-viewer added")
     ap.add_argument("--batch-worker", metavar="JOB", help=argparse.SUPPRESS)
-    args = ap.parse_args(argv)
+    return ap
+
+
+def main(argv=None) -> int:
+    args = build_parser().parse_args(argv)
     if args.batch_worker:          # internal: render a job without any window (SPEC F-7)
         from .render import worker_main
         return worker_main(args.batch_worker)

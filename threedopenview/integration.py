@@ -301,7 +301,9 @@ def windows_plan(cmd: list[str], exts: list[str]) -> list[tuple[str, str, str]]:
 def windows_removal(exts: list[str], exe_name: str = f"{APP_ID}.exe"):
     """(trees to delete, (key, value) pairs to delete) under HKEY_CURRENT_USER."""
     cls = r"Software\Classes"
-    trees = [fr"{cls}\{PROGID}", fr"{cls}\Applications\{exe_name}", VENDOR_KEY]
+    # only the Capabilities subkey: VENDOR_KEY itself also holds the program's own
+    # preferences (Qt's QSettings on Windows), which removing file associations must keep
+    trees = [fr"{cls}\{PROGID}", fr"{cls}\Applications\{exe_name}", CAPABILITIES]
     values = [(r"Software\RegisteredApplications", APP_NAME)]
     values += [(fr"{cls}\.{e}\OpenWithProgids", PROGID) for e in exts]
     return trees, values

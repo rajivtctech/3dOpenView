@@ -60,7 +60,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           mkdir -p pkg/${{ matrix.artifact }}
-          cp -r dist/3dopenview packaging/linux/install.sh packaging/linux/uninstall.sh LICENSE README.md pkg/${{ matrix.artifact }}/
+          cp -r dist/3dopenview packaging/linux/install.sh packaging/linux/uninstall.sh LICENSE README.md docs/user-guide/USER_GUIDE.pdf pkg/${{ matrix.artifact }}/
           tar -C pkg -czf ${{ matrix.artifact }}.tar.gz ${{ matrix.artifact }}
       - name: Package (Windows)
         if: runner.os == 'Windows'
@@ -68,7 +68,7 @@ jobs:
         run: |
           New-Item -ItemType Directory pkg | Out-Null
           Copy-Item -Recurse dist\3dopenview pkg\3dOpenView
-          Copy-Item LICENSE, README.md pkg\3dOpenView\
+          Copy-Item LICENSE, README.md, docs\user-guide\USER_GUIDE.pdf pkg\3dOpenView\
           Compress-Archive -Path pkg\3dOpenView -DestinationPath ${{ matrix.artifact }}.zip
 
       - uses: actions/upload-artifact@v4
@@ -90,9 +90,16 @@ jobs:
         with:
           path: artifacts
           merge-multiple: true
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: docs/user-guide
       - uses: softprops/action-gh-release@v2
         with:
-          files: artifacts/*
+          files: |
+            artifacts/*
+            docs/user-guide/USER_GUIDE.pdf
+            docs/user-guide/USER_GUIDE-A5.pdf
+            docs/user-guide/USER_GUIDE-B5.pdf
           generate_release_notes: true
           prerelease: ${{ startsWith(github.ref_name, 'v0.0') }}
           body: |
@@ -106,3 +113,5 @@ jobs:
             To open 3D files with 3dOpenView by double-click: **Settings › Default 3D Viewer…** in the program.
             The builds are **not code-signed**; Windows SmartScreen may warn on first start (*More info* → *Run anyway*).
             Check a build with `3dopenview --self-test` (Windows: `3dopenview.exe --self-test report.txt`).
+
+            **User Guide** (beginner to expert): `USER_GUIDE.pdf` (A4), with A5 and B5 editions. It is also inside each build (Help › User Guide, F1).
