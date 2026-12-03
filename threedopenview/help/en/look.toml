@@ -1,0 +1,233 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# 3dOpenView help catalogue — Look panel (grid, edges, background, surface, material, points).
+
+# --- Grid ----------------------------------------------------------------------------
+
+["render.grid.enable"]
+label = "Grid"
+tip = "Show a floor grid under the model."
+level = "basic"
+group = "Grid"
+help = """
+A grid on the floor plane under the model, at right angles to the Up direction.
+It helps judge size and orientation. The grid spacing is chosen automatically to
+suit the model unless you set a grid unit.
+"""
+
+["render.grid.unit"]
+label = "Grid square size"
+tip = "Size of one grid square in model units (automatic if not set)."
+level = "standard"
+group = "Grid"
+
+["render.grid.subdivisions"]
+label = "Grid subdivisions"
+tip = "How many finer lines divide each grid square."
+level = "standard"
+group = "Grid"
+
+["render.grid.color"]
+label = "Grid colour"
+tip = "Colour of the grid lines."
+level = "standard"
+group = "Grid"
+
+["render.grid.opacity"]
+label = "Grid opacity"
+tip = "How solid the grid lines are; 0 shows only the reflection."
+level = "standard"
+group = "Grid"
+
+["render.grid.reflection"]
+label = "Grid reflection"
+tip = "Make the floor reflect the model, like a polished surface."
+level = "standard"
+group = "Grid"
+
+["render.grid.absolute"]
+label = "Grid at origin"
+tip = "Put the grid at the model's true origin (0,0,0) instead of under the model."
+level = "standard"
+group = "Grid"
+
+["render.axes_grid.enable"]
+label = "Measuring axes"
+tip = "Show labelled axes with tick marks around the model's bounding box."
+level = "standard"
+group = "Grid"
+
+# --- Display -------------------------------------------------------------------------
+
+["render.show_edges"]
+label = "Show edges"
+tip = "Draw the outline of every face (the mesh triangles or polygons)."
+level = "basic"
+group = "Display"
+help = """
+Draws a thin line along every edge of the model's faces, so you can see how the
+surface is built from triangles or polygons. Good for checking mesh quality and
+density before 3D printing. Keyboard: E.
+"""
+
+["render.line_width"]
+label = "Edge line width"
+tip = "Thickness of edge lines, in pixels."
+level = "standard"
+group = "Display"
+
+["render.point_size"]
+label = "Point size"
+tip = "Size of points when the model is drawn as points, in pixels."
+level = "standard"
+group = "Display"
+
+["render.backface_type"]
+label = "Back faces"
+tip = "Show or hide the inside surfaces of faces. Applies when loading."
+level = "expert"
+group = "Display"
+
+["render.armature.enable"]
+label = "Show skeleton"
+tip = "Show the bones of an animated character (glTF files only)."
+level = "standard"
+group = "Display"
+
+["render.background.color"]
+label = "Background colour"
+tip = "Colour behind the model."
+level = "basic"
+group = "Display"
+help = """
+The colour behind the model. Dark grey is the default; white is often better for
+screenshots that go into documents. Ignored when an HDRI sky is shown (Lighting panel).
+"""
+
+# --- Surface colour and material ------------------------------------------------------
+
+["model.color.rgb"]
+label = "Model colour"
+tip = "Paint the whole model one colour, replacing the file's own colours."
+level = "basic"
+group = "Surface"
+help = """
+Gives the model a single colour, replacing the colours stored in the file. STL files
+carry no colour at all, so this is the way to give them one. Only applies when
+colouring is set to 'Material' (Data colouring panel), which is the normal setting.
+"""
+
+["model.color.opacity"]
+label = "Model opacity"
+tip = "Make the model see-through (0 invisible, 1 solid). Works best with blending on."
+level = "standard"
+group = "Surface"
+
+["model.unlit"]
+label = "Flat colour (no shading)"
+tip = "Switch off lighting on the model so every face shows its plain colour."
+level = "standard"
+group = "Surface"
+
+["model.checkerboard.enable"]
+label = "Checkerboard texture"
+tip = "Replace the model's texture with a checkerboard (to check texture mapping). Applies when loading."
+level = "expert"
+group = "Surface"
+
+["model.material.metallic"]
+label = "Metallic"
+tip = "How metal-like the surface is (0 plastic, 1 metal)."
+level = "standard"
+group = "Material"
+
+["model.material.roughness"]
+label = "Roughness"
+tip = "How rough the surface is (0 mirror-smooth, 1 matt)."
+level = "standard"
+group = "Material"
+
+["model.material.base_ior"]
+label = "Refractive index"
+tip = "Index of refraction of the surface (1.0 to 2.5); affects reflections."
+level = "expert"
+group = "Material"
+
+["model.emissive.factor"]
+label = "Glow colour"
+tip = "Colour that multiplies the model's glow texture, if it has one."
+level = "expert"
+group = "Material"
+
+["model.matcap.texture"]
+label = "Matcap image"
+tip = "Shade the model from a 'material capture' image; overrides all other surface settings."
+level = "expert"
+group = "Textures"
+
+["model.color.texture"]
+label = "Colour texture"
+tip = "Image file that colours the model's surface."
+level = "expert"
+group = "Textures"
+
+["model.material.texture"]
+label = "Material texture"
+tip = "Image holding occlusion, roughness and metallic values (ORM map)."
+level = "expert"
+group = "Textures"
+
+["model.emissive.texture"]
+label = "Glow texture"
+tip = "Image that sets which parts of the model glow."
+level = "expert"
+group = "Textures"
+
+["model.normal.texture"]
+label = "Normal map"
+tip = "Image that adds fine surface detail by bending the lighting."
+level = "expert"
+group = "Textures"
+
+["model.normal.scale"]
+label = "Normal map strength"
+tip = "How strongly the normal map bends the lighting."
+level = "expert"
+group = "Textures"
+
+["model.textures_transform"]
+label = "Texture transform"
+tip = "Move, scale or rotate all textures on the model (2D transform)."
+level = "expert"
+group = "Textures"
+
+# --- Points and normals ---------------------------------------------------------------
+
+["model.point_sprites.type"]
+label = "Point style"
+tip = "Draw points as spheres, discs, Gaussian splats and so on instead of dots."
+level = "standard"
+group = "Points & normals"
+
+["model.point_sprites.size"]
+label = "Point style size"
+tip = "Size of the styled points."
+level = "standard"
+group = "Points & normals"
+
+["model.point_sprites.absolute_size"]
+label = "Fixed point size"
+tip = "Keep styled points the same size whatever the size of the model."
+level = "expert"
+group = "Points & normals"
+
+["model.normal_glyphs.enable"]
+label = "Show normals"
+tip = "Draw arrows showing which way each vertex faces (checks inverted faces)."
+level = "standard"
+group = "Points & normals"
+
+["model.normal_glyphs.scale"]
+label = "Normal arrow size"
+tip = "Length of the normal arrows."
+level = "standard"
+group = "Points & normals"

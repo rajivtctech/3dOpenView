@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# 3dOpenView help catalogue — Animation panel.
+
+["scene.animation.autoplay"]
+label = "Play animation on open"
+tip = "Start playing the file's animation as soon as it loads. Applies when loading."
+level = "standard"
+group = "Animation"
+
+["scene.animation.indices"]
+label = "Animations to play"
+tip = "Which of the file's animations to load (numbers; a negative number means all). Applies when loading."
+level = "standard"
+group = "Animation"
+
+["scene.animation.speed_factor"]
+label = "Animation speed"
+tip = "Slow down, speed up or reverse the animation (1 = normal speed)."
+level = "standard"
+group = "Animation"
+
+["--animation-time"]
+label = "Start at time"
+tip = "Open the animation at this time, in seconds."
+level = "standard"
+group = "Animation"
+
+["ui.animation_progress"]
+label = "Animation progress bar"
+tip = "Show a progress bar (simple or detailed) that can be clicked to jump in time."
+level = "standard"
+group = "Animation"
+
+["ui.animation_progress_color"]
+label = "Progress bar colour"
+tip = "Colour of the animation progress bar."
+level = "expert"
+group = "Animation"
+
+["--frame-rate"]
+label = "Refresh rate"
+tip = "How often animation and file watching update, per second (not the drawing speed)."
+level = "expert"
+group = "Animation"

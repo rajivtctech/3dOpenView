@@ -1,0 +1,274 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# 3dOpenView help catalogue — View panel (camera, navigation, on-screen information, window).
+# Keys are libf3d option names, or CLI flags for options the engine does not have.
+# Fields: label, tip (one line), level (basic|standard|expert), group, help (required at basic).
+
+# --- Camera & navigation -------------------------------------------------------------
+
+["scene.up_direction"]
+label = "Up direction"
+tip = "Which axis points up: Z for CAD and 3D-printing files, Y for glTF and game models."
+level = "basic"
+group = "Camera & navigation"
+help = """
+Different programs disagree about which way is up. CAD packages, slicers and most
+engineering formats treat Z as vertical; glTF, games and many mesh tools treat Y as
+vertical. If a model appears lying on its side or upside down, change this.
+
+3dOpenView picks Z-up for most files and Y-up for formats that are Y-up by
+specification (glTF/GLB, USD, FBX and similar). The grid, the axis widget, the
+lighting and the camera all follow this setting.
+"""
+
+["interactor.style"]
+label = "Mouse interaction style"
+tip = "Default turntable rotation, free trackball rotation, or 2D (pan and zoom only)."
+level = "standard"
+group = "Camera & navigation"
+
+["interactor.invert_zoom"]
+label = "Invert mouse-wheel zoom"
+tip = "Swap the zoom direction of the mouse wheel and right-drag."
+level = "standard"
+group = "Camera & navigation"
+
+["scene.camera.orthographic"]
+label = "Orthographic projection"
+tip = "No perspective: parallel lines stay parallel, as in an engineering drawing."
+level = "standard"
+group = "Camera & navigation"
+
+["scene.camera.index"]
+label = "Camera from the file"
+tip = "Look through one of the cameras stored in the file, if it has any. Applies when loading."
+level = "expert"
+group = "Camera & navigation"
+
+["--camera-position"]
+label = "Camera position"
+tip = "Place the camera at exact X, Y, Z coordinates."
+level = "expert"
+group = "Camera placement"
+
+["--camera-focal-point"]
+label = "Camera target point"
+tip = "The point the camera looks at (X, Y, Z)."
+level = "expert"
+group = "Camera placement"
+
+["--camera-view-up"]
+label = "Camera up vector"
+tip = "Which direction is up on screen for the camera."
+level = "expert"
+group = "Camera placement"
+
+["--camera-view-angle"]
+label = "Camera field of view"
+tip = "Viewing angle in degrees; smaller zooms in like a telephoto lens."
+level = "expert"
+group = "Camera placement"
+
+["--camera-direction"]
+label = "Camera direction"
+tip = "The direction the camera looks in, towards the target point."
+level = "expert"
+group = "Camera placement"
+
+["--camera-zoom-factor"]
+label = "Camera zoom factor"
+tip = "Zoom relative to the automatic fit-to-model view (1 = fit)."
+level = "expert"
+group = "Camera placement"
+
+["--camera-azimuth-angle"]
+label = "Camera azimuth"
+tip = "Turn the camera around the model sideways, in degrees, after the other camera settings."
+level = "expert"
+group = "Camera placement"
+
+["--camera-elevation-angle"]
+label = "Camera elevation"
+tip = "Raise or lower the camera around the model, in degrees, after the other camera settings."
+level = "expert"
+group = "Camera placement"
+
+# --- On-screen information ------------------------------------------------------------
+
+["ui.axis"]
+label = "Axis widget"
+tip = "Show the small X/Y/Z compass in the corner of the view."
+level = "basic"
+group = "On-screen information"
+help = """
+A small compass in the bottom-right corner showing which way the X (red), Y (green)
+and Z (blue) axes point. It turns with the model, so it always tells you which way
+you are looking from.
+"""
+
+["ui.x_color"]
+label = "X axis colour"
+tip = "Colour of the X axis in the axis widget and on the grid."
+level = "expert"
+group = "On-screen information"
+
+["ui.y_color"]
+label = "Y axis colour"
+tip = "Colour of the Y axis in the axis widget and on the grid."
+level = "expert"
+group = "On-screen information"
+
+["ui.z_color"]
+label = "Z axis colour"
+tip = "Colour of the Z axis in the axis widget and on the grid."
+level = "expert"
+group = "On-screen information"
+
+["ui.filename"]
+label = "Show file name"
+tip = "Display the name of the open file at the top of the view."
+level = "basic"
+group = "On-screen information"
+help = """
+Writes the open file's name across the top of the view. Useful when comparing
+several files, or when taking screenshots that need to say what they show.
+"""
+
+["ui.filename_info"]
+label = "File name text"
+tip = "The text shown by 'Show file name' (normally filled in automatically)."
+level = "expert"
+group = "On-screen information"
+
+["ui.metadata"]
+label = "Show model information"
+tip = "Overlay details of the model: points, cells, data arrays and bounds."
+level = "standard"
+group = "On-screen information"
+
+["ui.scene_hierarchy.enable"]
+label = "Show parts tree"
+tip = "A tree of the model's parts with tick boxes to hide or show each part."
+level = "standard"
+group = "On-screen information"
+
+["ui.scene_hierarchy.max_width"]
+label = "Parts tree width"
+tip = "Maximum width of the parts tree, in pixels."
+level = "expert"
+group = "On-screen information"
+
+["ui.fps"]
+label = "Frames per second"
+tip = "Show how many frames per second the view is drawing (a speed check)."
+level = "standard"
+group = "On-screen information"
+
+["ui.notifications.enable"]
+label = "Notifications"
+tip = "Show short messages at the bottom left when a setting changes."
+level = "standard"
+group = "On-screen information"
+
+["ui.notifications.show_bindings"]
+label = "Show keys in notifications"
+tip = "Include the key that was pressed in each notification."
+level = "expert"
+group = "On-screen information"
+
+["ui.cheatsheet"]
+label = "Keyboard cheat sheet"
+tip = "Overlay F3D's list of keyboard shortcuts on the view."
+level = "standard"
+group = "On-screen information"
+
+["ui.console"]
+label = "F3D console"
+tip = "Open F3D's built-in command console over the view."
+level = "expert"
+group = "On-screen information"
+
+["ui.minimal_console"]
+label = "Quick command line"
+tip = "A one-line F3D command prompt for a single command."
+level = "expert"
+group = "On-screen information"
+
+["ui.loader_progress"]
+label = "Loading progress bar"
+tip = "Show a progress bar while a file loads. Applies when loading."
+level = "standard"
+group = "On-screen information"
+
+["ui.loader_progress_color"]
+label = "Loading bar colour"
+tip = "Colour of the loading progress bar."
+level = "expert"
+group = "On-screen information"
+
+["ui.drop_zone.enable"]
+label = "Drop zone"
+tip = "Show F3D's 'drop a file here' area when nothing is loaded."
+level = "expert"
+group = "On-screen information"
+
+["ui.drop_zone.show_logo"]
+label = "Drop zone logo"
+tip = "Show the F3D logo in the drop zone."
+level = "expert"
+group = "On-screen information"
+
+["ui.drop_zone.custom_binds"]
+label = "Drop zone key hints"
+tip = "Extra key bindings to list in the drop zone, separated by spaces."
+level = "expert"
+group = "On-screen information"
+
+["ui.font_file"]
+label = "Font file"
+tip = "Font for on-screen text; pick one with the characters you need (e.g. Hindi file names)."
+level = "expert"
+group = "On-screen text"
+
+["ui.font_color"]
+label = "Text colour"
+tip = "Colour of on-screen text."
+level = "standard"
+group = "On-screen text"
+
+["ui.scale"]
+label = "Text size"
+tip = "Scale on-screen text up or down (useful on high-resolution screens)."
+level = "standard"
+group = "On-screen text"
+
+["ui.backdrop.color"]
+label = "Text backdrop colour"
+tip = "Colour of the panel behind on-screen text."
+level = "expert"
+group = "On-screen text"
+
+["ui.backdrop.opacity"]
+label = "Text backdrop opacity"
+tip = "How solid the panel behind on-screen text is (0 clear, 1 solid)."
+level = "expert"
+group = "On-screen text"
+
+# --- Window ---------------------------------------------------------------------------
+
+["--resolution"]
+label = "Image / window size"
+tip = "Width and height in pixels, used for saved images and the standalone F3D window."
+level = "standard"
+group = "Window"
+
+["--position"]
+label = "Window position"
+tip = "Screen position of the standalone F3D window (top-left corner, in pixels)."
+level = "expert"
+group = "Window"
+
+["ui.dpi_aware"]
+label = "Follow Windows display scaling"
+tip = "Scale text and window size by the Windows display-scaling factor (Windows only)."
+level = "expert"
+group = "Window"

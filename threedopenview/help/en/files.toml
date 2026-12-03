@@ -1,0 +1,184 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# 3dOpenView help catalogue — Files & Readers panel (opening, readers, plugins, settings
+# files, and saving images or video).
+
+# --- Opening files -------------------------------------------------------------------
+
+["--input"]
+label = "File to open"
+tip = "The model file, files or folder to open."
+level = "basic"
+group = "Opening files"
+help = """
+The model to show. Use File ▸ Open, drag a file onto the window, or pick from
+recent files. F3D reads about 60 formats, including STL, STEP, OBJ, PLY, 3MF, glTF/GLB,
+FBX and VTK files. A folder opens every model in it.
+"""
+
+["--multi-file-mode"]
+label = "Several files: show"
+tip = "One at a time, all together, or grouped by folder."
+level = "standard"
+group = "Opening files"
+
+["--multi-file-regex"]
+label = "Group files by pattern"
+tip = "A regular expression that groups related files (e.g. part1, part2) into one view."
+level = "expert"
+group = "Opening files"
+
+["--recursive-dir-add"]
+label = "Include sub-folders"
+tip = "When opening a folder, also open files in its sub-folders."
+level = "standard"
+group = "Opening files"
+
+["--remove-empty-file-groups"]
+label = "Skip empty files"
+tip = "If a file shows nothing, skip it and go on to the next one."
+level = "expert"
+group = "Opening files"
+
+["--max-size"]
+label = "Largest file to open"
+tip = "Refuse files bigger than this many MiB (blank for no limit)."
+level = "expert"
+group = "Opening files"
+
+["--watch"]
+label = "Reload when the file changes"
+tip = "Reopen the file automatically whenever it is saved by another program."
+level = "standard"
+group = "Opening files"
+
+# --- Readers and plugins --------------------------------------------------------------
+
+["scene.force_reader"]
+label = "Force a reader"
+tip = "Read the file with a chosen reader, ignoring its extension and contents. Applies when loading."
+level = "expert"
+group = "Readers & plugins"
+
+["scene.skip_content_check"]
+label = "Trust the file extension"
+tip = "Pick the reader from the extension alone, without checking the file's contents."
+level = "expert"
+group = "Readers & plugins"
+
+["--list-readers"]
+label = "List readers"
+tip = "Show every file format reader available."
+level = "standard"
+group = "Readers & plugins"
+
+["--load-plugins"]
+label = "Plugins to load"
+tip = "Extra format plugins, comma-separated (e.g. occt for STEP/IGES, assimp, usd)."
+level = "expert"
+group = "Readers & plugins"
+
+["--plugins-path"]
+label = "Plugin folder"
+tip = "An extra folder to look in for plugins."
+level = "expert"
+group = "Readers & plugins"
+
+["--scan-plugins"]
+label = "Find plugins"
+tip = "Search the standard folders for plugins and list them."
+level = "expert"
+group = "Readers & plugins"
+
+# --- Settings files -------------------------------------------------------------------
+
+["--config"]
+label = "Settings file"
+tip = "Which F3D settings (configuration) file to use."
+level = "standard"
+group = "Settings files"
+
+["--no-config"]
+label = "Ignore settings files"
+tip = "Start from F3D's defaults, ignoring every settings file."
+level = "standard"
+group = "Settings files"
+
+["--load-statefile"]
+label = "Load a saved state"
+tip = "Restore a saved F3D state: settings, camera, window and files."
+level = "expert"
+group = "Settings files"
+
+["--save-statefile"]
+label = "Save state after loading"
+tip = "Save the complete F3D state to a file once the model has loaded."
+level = "expert"
+group = "Settings files"
+
+["--statefile-filename"]
+label = "Default state file name"
+tip = "File name used by F3D's save/load state commands when none is given."
+level = "expert"
+group = "Settings files"
+
+["--no-cache"]
+label = "Don't remember window or HDRI data"
+tip = "Turn off F3D's cache (window size and position, environment lighting data)."
+level = "expert"
+group = "Settings files"
+
+# --- Saving images and video ----------------------------------------------------------
+
+["--output"]
+label = "Save image"
+tip = "Save the view to a PNG image file."
+level = "basic"
+group = "Saving images & video"
+help = """
+Saves what the view shows as a PNG picture. The picture uses the image size from the
+View panel, not the size of the window on your screen, so you can make large, sharp
+images for documents and posters. File names can include the model name and a number
+automatically.
+"""
+
+["--no-background"]
+label = "Transparent background"
+tip = "Save images with a see-through background instead of the background colour."
+level = "standard"
+group = "Saving images & video"
+
+["--screenshot-filename"]
+label = "Screenshot file name"
+tip = "Name pattern for screenshots taken with F12, e.g. {model}_{n}.png."
+level = "standard"
+group = "Saving images & video"
+
+["--output-video"]
+label = "Save video"
+tip = "Record the animation to a raw video file (convert to MP4 with FFmpeg)."
+level = "expert"
+group = "Saving images & video"
+
+["--video-encoder"]
+label = "Video encoder"
+tip = "Which video encoder to use for 'Save video'."
+level = "expert"
+group = "Saving images & video"
+
+["--video-bitrate"]
+label = "Video quality (bitrate)"
+tip = "Video bitrate in Mbit/s: higher looks better but makes larger files."
+level = "expert"
+group = "Saving images & video"
+
+["--video-low-latency"]
+label = "Low-latency video"
+tip = "Send video frames as soon as possible (for live streaming; lowers quality)."
+level = "expert"
+group = "Saving images & video"
+
+["--list-video-encoders"]
+label = "List video encoders"
+tip = "Show the video encoders available on this computer."
+level = "expert"
+group = "Saving images & video"

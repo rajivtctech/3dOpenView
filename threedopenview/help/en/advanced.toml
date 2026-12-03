@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# 3dOpenView help catalogue — Advanced panel (diagnostics, raw options, scripting, testing).
+
+# --- Information ---------------------------------------------------------------------
+
+["--help"]
+label = "F3D command-line help"
+tip = "Show F3D's own list of command-line options."
+level = "expert"
+group = "Information"
+
+["--version"]
+label = "F3D version"
+tip = "Show which F3D version and features are in use."
+level = "standard"
+group = "Information"
+
+["--list-bindings"]
+label = "List keyboard shortcuts"
+tip = "Show every key and mouse binding F3D understands."
+level = "standard"
+group = "Information"
+
+["--list-rendering-backends"]
+label = "List graphics back ends"
+tip = "Show the graphics systems F3D can draw with on this computer."
+level = "expert"
+group = "Information"
+
+["--verbose"]
+label = "Log detail"
+tip = "How much F3D writes to the log: debug, info, warning, error or quiet."
+level = "standard"
+group = "Information"
+
+["--no-render"]
+label = "Load only, don't draw"
+tip = "Load the file and report on it without drawing anything (use with log detail)."
+level = "expert"
+group = "Information"
+
+# --- Engine ---------------------------------------------------------------------------
+
+["--rendering-backend"]
+label = "Graphics back end"
+tip = "Force a graphics system (auto, EGL, OSMesa, GLX, WGL); EGL or OSMesa draw without a screen."
+level = "expert"
+group = "Engine"
+
+["--define"]
+label = "Set any option by name"
+tip = "Set a raw F3D engine or reader option as name=value (the -D flag)."
+level = "expert"
+group = "Engine"
+
+["--reset"]
+label = "Reset an option by name"
+tip = "Put a raw F3D engine option back to its default (the -R flag)."
+level = "expert"
+group = "Engine"
+
+["--command-script"]
+label = "Command script"
+tip = "Run a file of F3D commands one after another after loading."
+level = "expert"
+group = "Engine"
+
+# --- Testing --------------------------------------------------------------------------
+
+["--reference"]
+label = "Compare with reference image"
+tip = "Render and compare against a reference PNG (for automated testing)."
+level = "expert"
+group = "Testing"
+
+["--reference-threshold"]
+label = "Comparison tolerance"
+tip = "How different the images may be before the test fails (0.04 = nearly identical)."
+level = "expert"
+group = "Testing"
+
+["--interaction-test-record"]
+label = "Record interaction"
+tip = "Record mouse and keyboard actions to a file for a repeatable test."
+level = "expert"
+group = "Testing"
+
+["--interaction-test-play"]
+label = "Replay interaction"
+tip = "Replay recorded mouse and keyboard actions from a file after loading."
+level = "expert"
+group = "Testing"

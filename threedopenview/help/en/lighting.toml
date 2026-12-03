@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# 3dOpenView help catalogue — Lighting & Effects panel.
+
+# --- Lighting ------------------------------------------------------------------------
+
+["render.light.intensity"]
+label = "Light brightness"
+tip = "Make every light in the scene brighter or dimmer (1 = normal)."
+level = "basic"
+group = "Lighting"
+help = """
+Brightens or dims all the lighting at once, including light from an HDRI
+environment. Raise it if the model looks too dark, lower it if colours look washed out.
+"""
+
+["render.hdri.file"]
+label = "Environment image (HDRI)"
+tip = "A panoramic image used to light the model realistically (.hdr, .exr, .png, .jpg …)."
+level = "standard"
+group = "Lighting"
+
+["render.hdri.ambient"]
+label = "Light from environment"
+tip = "Light the model with the environment image, with realistic reflections."
+level = "standard"
+group = "Lighting"
+
+["render.background.skybox"]
+label = "Show environment as sky"
+tip = "Show the environment image behind the model: off, sharp, or blurred."
+level = "standard"
+group = "Lighting"
+
+["render.background.blur_coc"]
+label = "Sky blur amount"
+tip = "How strongly the sky is blurred when 'blurred' is chosen."
+level = "expert"
+group = "Lighting"
+
+["ui.hdri_filename"]
+label = "Show environment file name"
+tip = "Display the environment image's file name at the top of the view."
+level = "expert"
+group = "Lighting"
+
+# --- Effects -------------------------------------------------------------------------
+
+["render.effect.antialiasing.mode"]
+label = "Smooth edges (anti-aliasing)"
+tip = "Remove jagged, stair-step edges: FXAA fast, TAA balanced, SSAA best quality."
+level = "basic"
+group = "Effects"
+help = """
+Smooths the jagged 'stair-step' look of slanted edges.
+
+- None — fastest, jagged edges.
+- FXAA — fast and good enough for most models.
+- TAA — balanced; very smooth when the view is still.
+- SSAA — best quality, slowest; good for final screenshots.
+"""
+
+["render.effect.ambient_occlusion"]
+label = "Contact shadows (ambient occlusion)"
+tip = "Darken corners and crevices so shapes read more clearly in depth."
+level = "standard"
+group = "Effects"
+
+["render.effect.tone_mapping"]
+label = "Tone mapping"
+tip = "Map very bright colours to what the monitor can show (helps with HDRI lighting)."
+level = "standard"
+group = "Effects"
+
+["render.effect.blending.mode"]
+label = "Transparency method"
+tip = "How see-through surfaces are drawn: depth peeling for quality, sorting for Gaussian splats."
+level = "expert"
+group = "Effects"
+
+["render.effect.display_depth"]
+label = "Show depth image"
+tip = "Show distance from the camera as greyscale instead of the normal picture."
+level = "expert"
+group = "Effects"
+
+["render.effect.final_shader"]
+label = "Final shader"
+tip = "A GLSL shader applied to the finished image (for custom effects)."
+level = "expert"
+group = "Effects"
+
+# --- Ray tracing ---------------------------------------------------------------------
+
+["render.raytracing.enable"]
+label = "Ray tracing"
+tip = "Photo-realistic rendering (needs an F3D build with ray tracing)."
+level = "expert"
+group = "Ray tracing"
+
+["render.raytracing.samples"]
+label = "Ray tracing samples"
+tip = "Samples per pixel: more is smoother but slower."
+level = "expert"
+group = "Ray tracing"
+
+["render.raytracing.denoise"]
+label = "Ray tracing denoise"
+tip = "Remove the speckled noise from ray-traced images."
+level = "expert"
+group = "Ray tracing"

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Document | SPEC.md |
-| Revision | 1.2 — F-2a Z-up default added (2026-12-03) |
+| Revision | 1.3 — M1 results folded in (2026-12-03) |
 | Date | 2026-12-03 |
 | Author | Rajiv Tyagi, T&C Technology |
 | Licence of the product | GNU GPL v3.0 or later |
@@ -21,8 +21,9 @@ in descriptions ("for F3D", "uses F3D"), never as part of the product name.
 F3D (f3d.app, BSD-3-Clause) is a fast, minimal 3D viewer that opens about 60 file formats
 (glTF/GLB, STL, STEP/IGES, OBJ, PLY, FBX, 3MF, USD, VTK family, point clouds, splats …). It
 does almost everything through **command-line options and keyboard shortcuts**: F3D 3.2.0
-has **106 CLI options** in 8 groups; the `libf3d` 4.0.1 engine has **98 options**
-(many reachable from the CLI only as `-D name=value`), plus a JSON config file format. The window has no menus. Most people who
+has 106 CLI options; F3D 4.0.1 has **140 CLI options** and its `libf3d` engine **98 options**
+(87 CLI options map to engine options; 53 are application-level), plus a JSON config file
+format. Together: **151 settings** for a user to understand. The window has no menus. Most people who
 would benefit from it never get past `f3d --help`.
 
 This project is a **desktop GUI that makes all of F3D usable without the command line**,
@@ -149,8 +150,16 @@ level, recent files) are GUI preferences, stored separately.
 
 ### 5.3 Help catalogue
 
-`threedopenview/help/en/*.toml`: per option — label, short tip, long help, level, panel, example.
-Plain English, no jargon in Basic level. Same structure as Sherpa's help catalogue.
+`threedopenview/help/en/<panel>.toml`: per setting — label, one-line tip, level, group, and
+long help. Plain English, no jargon in Basic level. Long help is **required at Basic level**;
+at Standard and Expert the help dialog shows F3D's own reference description (bundled
+docs, BSD-3, attributed) beneath our tip, and our own long help is added where users need it
+(decided at M1). Keys are libf3d option names, or CLI flags for application-level options.
+
+The generator (`tools/gen_catalogue.py`) joins the engine's run-time metadata with F3D's
+docs for the same release (`third_party/f3d-docs-v<ver>/`): enum values, "on load" flags and
+CLI spellings come from the docs. Mistakes in F3D's docs are corrected only through an
+explicit `DOC_ERRATA` table, never silently, and reported upstream.
 
 ### 5.4 Never lose the user's work
 
@@ -161,7 +170,9 @@ Batch output never overwrites existing images unless the user ticks "overwrite".
 
 Our code never changes OpenGL state around F3D's rendering (VTK caches GL state; M0 showed
 that changing it corrupts the picture). Problems are solved at the Qt level (surface and
-framebuffer formats) or through libf3d's own API.
+framebuffer formats) or through libf3d's own API. Engine calls that may render (loading
+a file, camera resets) run only inside `paintGL`, queued by the viewport (`_defer`); calling
+them from elsewhere, even after `makeCurrent()`, corrupts VTK's framebuffer state (M1).
 
 ### 5.6 Responsiveness
 
@@ -204,7 +215,7 @@ or quotation, so the costing-sheet rule is waived (as for Sherpa and DigiPotLab)
 | M | Content | Exit check |
 |---|---|---|
 | M0 | Spike: F3D viewport inside a PySide6 window on Linux Wayland, X11 and Windows. Fix minimum `f3d` version. | Model shown, orbit works, on all three. **DONE 2026-12-03** — see `spike/M0_RESULTS.md`. |
-| M1 | App shell, option catalogue generator, help catalogue + coverage test, level selector. | Every F3D option listed with help; tests green. |
+| M1 | App shell, option catalogue generator, help catalogue + coverage test, level selector. | Every F3D option listed with help; tests green. **DONE 2026-12-03** — 151 settings (11 Basic / 57 Standard / 83 Expert), 33 tests green. |
 | M2 | Open files, settings panels F-3 live, info and log panes. | Changing any control changes the viewport. |
 | M3 | Command bar both ways (F-4), config files (F-5), presets (F-8). | Round-trip tests: GUI → command → GUI identical. |
 | M4 | Render to image (F-6), batch + turntable (F-7). | 50-model batch completes, cancellable. |

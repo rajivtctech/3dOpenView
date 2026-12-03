@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# 3dOpenView help catalogue — Data colouring panel (scientific visualisation, volumes).
+
+["model.coloring"]
+label = "Colour by"
+tip = "Material (the file's own colours), Data (colour by values with a colour map), or Direct (values are colours)."
+level = "standard"
+group = "Colouring"
+
+["model.scivis.array_name"]
+label = "Data array"
+tip = "Which data array in the file to colour by (e.g. temperature, stress)."
+level = "standard"
+group = "Colouring"
+
+["model.scivis.field"]
+label = "Data on points or cells"
+tip = "Use data stored on the points, on the cells, or whichever is found."
+level = "expert"
+group = "Colouring"
+
+["model.scivis.component"]
+label = "Data component"
+tip = "For vector data, colour by one component (X, Y …) instead of the magnitude."
+level = "expert"
+group = "Colouring"
+
+["model.scivis.range"]
+label = "Colour range"
+tip = "The data values mapped to the two ends of the colour map (automatic if not set)."
+level = "standard"
+group = "Colouring"
+
+["ui.scalar_bar"]
+label = "Colour key"
+tip = "Show the colour bar that explains which colour means which value."
+level = "standard"
+group = "Colouring"
+
+["model.scivis.colormap"]
+label = "Colour map"
+tip = "The sequence of colours used for data values."
+level = "standard"
+group = "Colour map"
+
+["--colormap-file"]
+label = "Colour map file"
+tip = "Load a colour map from an image file or a named preset."
+level = "expert"
+group = "Colour map"
+
+["model.scivis.discretization"]
+label = "Colour steps"
+tip = "Use this many separate colour bands instead of a smooth gradient."
+level = "expert"
+group = "Colour map"
+
+["model.volume.enable"]
+label = "Volume rendering"
+tip = "Show 3D image data (CT or MRI scans) as a translucent volume."
+level = "standard"
+group = "Volumes"
+
+["model.volume.inverse"]
+label = "Invert volume opacity"
+tip = "Make low values solid and high values clear instead of the other way round."
+level = "expert"
+group = "Volumes"
+
+["model.scivis.opacity_map"]
+label = "Volume opacity map"
+tip = "Pairs of value and opacity that set how see-through each value is."
+level = "expert"
+group = "Volumes"
+
+["--volume-opacity-file"]
+label = "Volume opacity file"
+tip = "Load the volume opacity map from a file."
+level = "expert"
+group = "Volumes"

@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "3dopenview"
+dynamic = ["version"]
+description = "A graphical front end for the F3D 3D viewer"
+readme = "README.md"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+authors = [{ name = "Rajiv Tyagi, T&C Technology" }]
+requires-python = ">=3.12"
+dependencies = ["f3d>=4.0.1", "PySide6-Essentials>=6.8"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.gui-scripts]
+3dopenview = "threedopenview.app:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "threedopenview.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["threedopenview*"]
+
+[tool.setuptools.package-data]
+threedopenview = ["data/*.json", "help/*/*.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
