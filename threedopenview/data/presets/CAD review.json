@@ -1,0 +1,13 @@
+[
+  {
+    "options": {
+      "anti-aliasing": "fxaa",
+      "axis": true,
+      "grid": true,
+      "edges": true,
+      "camera-orthographic": true,
+      "ambient-occlusion": true,
+      "tone-mapping": true
+    }
+  }
+]

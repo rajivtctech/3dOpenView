@@ -1,0 +1,14 @@
+[
+  {
+    "options": {
+      "anti-aliasing": "fxaa",
+      "axis": true,
+      "grid": true,
+      "axes-grid": true,
+      "color": "#e0a030",
+      "metallic": 0.0,
+      "roughness": 0.6,
+      "backface-type": "hidden"
+    }
+  }
+]

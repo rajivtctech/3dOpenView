@@ -83,3 +83,59 @@ def test_tips_shown_verbatim_and_numbers_get_spin_boxes(win):
     tips = [lb.text() for lb in row.findChildren(QLabel)]
     assert row.setting.tip in tips and not any("&#" in t for t in tips)
     assert isinstance(win.browser.row("render.grid.subdivisions").editor, NumberEditor)
+
+
+def test_command_bar_editing_pauses_live_updates(win):
+    bar = win.command_bar
+    bar.edit.setText("f3d --edges")
+    bar.edit.textEdited.emit("f3d --edges")
+    assert bar.dirty and bar.apply_btn.isVisibleTo(win)
+    bar.set_command("f3d --grid")            # a live update while editing
+    assert bar.edit.text() == "f3d --edges"
+    bar.revert()
+    assert not bar.dirty and bar.edit.text() == "f3d --grid"
+
+
+def test_command_bar_enter_requests_apply(win):
+    got = []
+    win.command_bar.applyRequested.disconnect()
+    win.command_bar.applyRequested.connect(got.append)
+    win.command_bar.edit.setText("f3d -e")
+    win.command_bar.edit.textEdited.emit("f3d -e")
+    win.command_bar.edit.returnPressed.emit()
+    assert got == ["f3d -e"]
+
+
+def test_settings_menu_and_dialogs_build(win):
+    from threedopenview.config_ui import ConfigEditor, F3DConfigLocations, cell_to_json
+    titles = [a.text() for a in win.settings_menu.actions()]
+    assert "&Load Settings File…" in titles and "&Presets" in titles
+    win.preset_menu.rebuild()
+    names = [a.text() for a in win.preset_menu.actions()]
+    assert any(n.startswith("CAD review") for n in names)
+    ed = ConfigEditor(win)
+    ed.options.add_row("edges", "true")
+    ed.options.add_row("nonsense", "1")
+    ed._check_names()
+    ed._store()
+    assert ed.blocks[0].options == {"edges": True, "nonsense": 1}
+    assert ed.options.item(1, 0).toolTip()            # unknown name flagged
+    F3DConfigLocations(win)
+    assert [cell_to_json(x) for x in ("true", "3", "0.5", "[1, 2]", "#fff")] == \
+        [True, 3, 0.5, [1, 2], "#fff"]
+
+
+def test_config_editor_saves_and_reloads(win, tmp_path):
+    from threedopenview.config_ui import ConfigEditor
+    ed = ConfigEditor(win)
+    ed.options.add_row("grid", "true")
+    ed.add_block()
+    ed.match_type.setCurrentIndex(ed.match_type.findData("glob"))
+    ed.match.setText("*.stl")
+    ed.options.add_row("edges", "true")
+    ed.path = tmp_path / "s.json"
+    assert ed.save()
+    ed2 = ConfigEditor(win, str(ed.path))
+    assert [b.to_json() for b in ed2.blocks] == [
+        {"options": {"grid": True}},
+        {"match-type": "glob", "match": "*.stl", "options": {"edges": True}}]

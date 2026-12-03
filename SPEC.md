@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Document | SPEC.md |
-| Revision | 1.4 — M2 results folded in (2026-12-03) |
+| Revision | 1.5 — M3 results folded in (2026-12-03) |
 | Date | 2026-12-03 |
 | Author | Rajiv Tyagi, T&C Technology |
 | Licence of the product | GNU GPL v3.0 or later |
@@ -154,6 +154,20 @@ because 3dOpenView starts with axes, grid, FXAA and the file's natural up. "Rese
 setting returns to 3dOpenView's starting value (`engine.APP_DEFAULTS`; for Up, the file's
 default), and the • marker shows a difference from that starting value (decided at M2).
 
+A command typed or pasted into the bar is read by F3D's rules (`cmdline.py`; checked
+against the f3d program for `--up -Y`, grouped short flags, implicit values) and loaded **on
+top of F3D's defaults**, so the view is what that command would show. Every part that
+cannot be used (unknown option, bad value, action flags such as `--version`) is listed in
+one message; the rest is applied (decided at M3).
+
+Settings files and presets follow F3D's config format and are applied on top of F3D's
+defaults too, as `f3d --config=<file>` would, with two exceptions: the Up direction is kept
+unless the file sets one (F-2a), and a preset keeps the camera and other model-specific
+settings (`config.NOT_IN_PRESETS`), which presets never save. Two points are our reading
+where F3D's docs are unclear, to be confirmed against an f3d 4.x program: a JSON `true` for
+an option with an implicit value means that value (`"anti-aliasing": true` = fxaa, as in
+F3D's own example); a glob without '/' is matched against the file name (decided at M3).
+
 ### 5.3 Help catalogue
 
 `threedopenview/help/en/<panel>.toml`: per setting — label, one-line tip, level, group, and
@@ -251,7 +265,7 @@ or quotation, so the costing-sheet rule is waived (as for Sherpa and DigiPotLab)
 | M0 | Spike: F3D viewport inside a PySide6 window on Linux Wayland, X11 and Windows. Fix minimum `f3d` version. | Model shown, orbit works, on all three. **DONE 2026-12-03** — see `spike/M0_RESULTS.md`. |
 | M1 | App shell, option catalogue generator, help catalogue + coverage test, level selector. | Every F3D option listed with help; tests green. **DONE 2026-12-03** — 151 settings (11 Basic / 57 Standard / 83 Expert), 33 tests green. |
 | M2 | Open files, settings panels F-3 live, info and log panes. | Changing any control changes the viewport. **DONE 2026-12-03** — `tools/visual_check.py` on Wayland: 79 of 98 options change the view; the other 19 are listed with the reason (13 have no still-picture effect, e.g. mouse behaviour; 3 need data the test models lack; 3 need a module the PyPI build lacks). Live CLI-only settings (camera, animation time, frame rate, watch, plugins, file groups, info actions) covered by unit tests; 77 tests green. |
-| M3 | Command bar both ways (F-4), config files (F-5), presets (F-8). | Round-trip tests: GUI → command → GUI identical. |
+| M3 | Command bar both ways (F-4), config files (F-5), presets (F-8). | Round-trip tests: GUI → command → GUI identical. **DONE 2026-12-03** — round trip identical (command, every engine value, CLI-only state) for each of the 151 settings on its own (except `--load-plugins`, which needs a real plugin; -D/-R are understood only in pasted commands) and for a combined state; settings file save → reset → load identical. Settings menu: load/save/edit settings files, where f3d looks, 3 built-in presets + own presets. 252 tests green. |
 | M4 | Render to image (F-6), batch + turntable (F-7). | 50-model batch completes, cancellable. |
 | M5 | Welcome, help, shortcuts sheet, self-test, packaging, CI release builds. | Clean install on Windows 11 VM and Linux. |
 | M6 | User Guide complete, v1.0 release. | Guide covers every panel and option. |

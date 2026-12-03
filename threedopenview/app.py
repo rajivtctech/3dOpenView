@@ -129,8 +129,12 @@ class SettingRow(QFrame):
         top = QHBoxLayout()
         self.title = QLabel(f"<b>{html.escape(s.label)}</b>")
         top.addWidget(self.title, 1)
-        self.editor = make_editor(s, action=self.mode == "action")
-        self.editor.edited.connect(lambda v: ctl.apply(s.key, v))
+        if self.mode == "special":
+            self.editor = QLabel("<i>for pasted commands</i>")
+            self.editor.wide = False
+        else:
+            self.editor = make_editor(s, action=self.mode == "action")
+            self.editor.edited.connect(lambda v: ctl.apply(s.key, v))
         if not self.editor.wide:
             top.addWidget(self.editor)
         self.reset_btn = QToolButton()
@@ -138,7 +142,7 @@ class SettingRow(QFrame):
         self.reset_btn.setToolTip("Back to the default")
         self.reset_btn.setAccessibleName(f"Reset {s.label}")
         self.reset_btn.clicked.connect(lambda: ctl.reset(s.key))
-        if self.mode != "action":
+        if self.mode not in ("action", "special"):
             top.addWidget(self.reset_btn)
         btn = QToolButton()
         btn.setText("?")
@@ -159,7 +163,9 @@ class SettingRow(QFrame):
             foot.append(f"<code>{html.escape(s.cli_flag)}</code>")
         elif s.libf3d:
             foot.append(f"<code>-D {html.escape(s.libf3d)}</code>")
-        if self.mode == "command":
+        if self.mode == "special":
+            foot.append("<i>understood in pasted commands and settings files</i>")
+        elif self.mode == "command":
             where = COMMAND_ONLY_WHERE.get(s.key, "f3d command")
             foot.append(f"<i>command only — used by {html.escape(where)}</i>")
         elif self.mode == "live":
@@ -178,7 +184,7 @@ class SettingRow(QFrame):
 
     def refresh(self):
         s = self.setting
-        if self.mode != "action":
+        if self.mode not in ("action", "special"):
             self.editor.show(self.ctl.value(s))
             changed = self.ctl.is_changed(s)
             self.reset_btn.setEnabled(changed)
@@ -274,7 +280,11 @@ class SettingsBrowser(QWidget):
 # --- command bar, info, log ----------------------------------------------------------------
 
 class CommandBar(QWidget):
-    """The f3d command equivalent to the current state (SPEC F-4; editable at M3)."""
+    """The f3d command for the current state (SPEC F-4), both ways: it follows every change,
+    and a command typed or pasted into it is loaded with Enter. Esc puts back the current
+    state's command."""
+
+    applyRequested = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -282,17 +292,54 @@ class CommandBar(QWidget):
         lay.setContentsMargins(6, 2, 6, 2)
         lay.addWidget(QLabel("Command:"))
         self.edit = QLineEdit()
-        self.edit.setReadOnly(True)
         self.edit.setFont(QFont("monospace"))
+        self.edit.setToolTip("The f3d command for this view. Edit it or paste one, then "
+                             "press Enter to load it; Esc goes back.")
+        self.edit.setAccessibleName("f3d command")
         lay.addWidget(self.edit, 1)
+        self.apply_btn = QPushButton("Apply")
+        self.apply_btn.setToolTip("Load the edited command (Enter)")
+        self.revert_btn = QPushButton("Revert")
+        self.revert_btn.setToolTip("Back to the command for the current view (Esc)")
         copy = QPushButton("Copy")
         copy.setToolTip("Copy the command, to run the same view with the f3d program")
+        for b in (self.apply_btn, self.revert_btn, copy):
+            lay.addWidget(b)
         copy.clicked.connect(lambda: QGuiApplication.clipboard().setText(self.edit.text()))
-        lay.addWidget(copy)
+        self.apply_btn.clicked.connect(self._apply)
+        self.revert_btn.clicked.connect(self.revert)
+        self.edit.returnPressed.connect(self._apply)
+        self.edit.textEdited.connect(lambda _t: self._set_dirty(True))
+        esc = QAction(self.edit)
+        esc.setShortcut(QKeySequence(Qt.Key.Key_Escape))
+        esc.setShortcutContext(Qt.ShortcutContext.WidgetShortcut)
+        esc.triggered.connect(self.revert)
+        self.edit.addAction(esc)
+        self.current = ""
+        self.dirty = False
+        self._set_dirty(False)
+
+    def _set_dirty(self, dirty: bool):
+        self.dirty = dirty
+        self.apply_btn.setVisible(dirty)
+        self.revert_btn.setVisible(dirty)
+        self.edit.setStyleSheet("QLineEdit { border: 1px solid palette(highlight); }"
+                                if dirty else "")
 
     def set_command(self, text: str):
-        self.edit.setText(text)
-        self.edit.setCursorPosition(0)
+        """Show the current state's command, unless the user is editing one."""
+        self.current = text
+        if not self.dirty:
+            self.edit.setText(text)
+            self.edit.setCursorPosition(0)
+
+    def revert(self):
+        self._set_dirty(False)
+        self.set_command(self.current)
+
+    def _apply(self):
+        if self.dirty:
+            self.applyRequested.emit(self.edit.text())
 
 
 class InfoPane(QTextBrowser):
@@ -377,6 +424,7 @@ class MainWindow(QMainWindow):
         self.setAcceptDrops(True)
         self.groups: list[list[str]] = []
         self.group_index = 0
+        self.forced_up: str | None = None  # an Up given by a loaded command
 
         self.viewport = F3DViewport()
         self.ctl = Controller(self.viewport, self)
@@ -397,6 +445,7 @@ class MainWindow(QMainWindow):
         cl.setSpacing(0)
         cl.addWidget(self.viewport, 1)
         self.command_bar = CommandBar()
+        self.command_bar.applyRequested.connect(self.apply_command)
         cl.addWidget(self.command_bar)
         self.setCentralWidget(central)
 
@@ -518,6 +567,9 @@ class MainWindow(QMainWindow):
         m_view.addAction(self.info_dock.toggleViewAction())
         m_view.addAction(self.log_dock.toggleViewAction())
 
+        from .config_ui import add_settings_menu
+        self.settings_menu = add_settings_menu(self)
+
         m_help = mb.addMenu("&Help")
         for key, text in (("--list-bindings", "Keyboard && Mouse Shortcuts"),
                           ("--list-readers", "Supported File Formats"),
@@ -574,7 +626,9 @@ class MainWindow(QMainWindow):
     def open_file(self, path: str):
         self.open_files([path])
 
-    def open_files(self, paths):
+    def open_files(self, paths, up: str | None = None):
+        """Open files/folders. `up` (from a loaded command) overrides each file's default."""
+        self.forced_up = up
         paths = [str(Path(p).expanduser()) for p in paths]
         missing = [p for p in paths if not Path(p).exists()]
         if missing:
@@ -604,7 +658,7 @@ class MainWindow(QMainWindow):
     def _load_group(self):
         g = self.groups[self.group_index]
         self.statusBar().showMessage(f"Opening {Path(g[0]).name}…")
-        self.viewport.load(g)
+        self.viewport.load(g, up=self.forced_up)
         self._update_group_actions()
         self._on_state_changed()
 
@@ -690,6 +744,27 @@ class MainWindow(QMainWindow):
     def _on_state_changed(self):
         self.command_bar.set_command(self.ctl.command_line())
         self._sync_up_box()
+
+    def apply_command(self, text: str):
+        """Load the state an f3d command describes (from the command bar)."""
+        from .cmdline import CommandError
+        base = (str(Path(self.viewport.current_file).parent) if self.viewport.current_file
+                else str(Path.cwd()))
+        try:
+            problems, files = self.ctl.apply_command(text, cwd=base)
+        except CommandError as exc:
+            QMessageBox.warning(self, "Command", str(exc))
+            return
+        self.command_bar.revert()
+        if files:
+            self.open_files(files, up=self.viewport.up)
+        if problems:
+            QMessageBox.warning(
+                self, "Command",
+                "The rest of the command was loaded, but these parts were not used:\n\n• "
+                + "\n• ".join(problems))
+        else:
+            self.statusBar().showMessage("Command loaded", 4000)
 
     def _on_log_level_box(self, _i: int):
         lv = self.log_pane.threshold

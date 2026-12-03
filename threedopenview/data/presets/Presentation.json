@@ -1,0 +1,11 @@
+[
+  {
+    "options": {
+      "anti-aliasing": "ssaa",
+      "tone-mapping": true,
+      "ambient-occlusion": true,
+      "background-color": "#f2f2f2",
+      "light-intensity": 1.2
+    }
+  }
+]

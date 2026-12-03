@@ -59,7 +59,10 @@ class FakeViewport:
 
     def set_up(self, up):
         self.up = up
-        self.engine.options["scene.up_direction"] = up
+        if self.current_files:   # like F3DViewport: reload with F3D's camera for this up
+            self.load(self.current_files, up)
+        else:
+            self.engine.options["scene.up_direction"] = up
 
     def reset_camera(self):
         self.engine.window.camera.reset_to_bounds()
@@ -71,11 +74,13 @@ class FakeViewport:
     def reload(self, keep_camera=True):
         self.reloads += 1
         self.kept_camera = keep_camera
+        if self.current_files:
+            self.load(self.current_files, self.up, keep_camera=keep_camera)
 
     def set_frame_rate(self, fps):
         self.fps = fps
 
-    def load(self, paths, up=None):
+    def load(self, paths, up=None, keep_camera=False):
         from threedopenview import engine as eng, modelinfo
         files = [str(p) for p in ([paths] if isinstance(paths, str) else paths)]
         self.up = up or eng.default_up(files[0])
@@ -86,8 +91,15 @@ class FakeViewport:
             o["ui.filename_info"] = self.managed_filename_info
         hub = modelinfo.LogHub.get()
         hub.start_recording()
+        cam = self.engine.window.camera
+        had_model = self.info is not None and self.info.actors > 0
+        saved = cam.state if keep_camera and had_model else None
         self.engine.scene.clear()
         self.engine.scene.add(files if len(files) > 1 else files[0])
+        if saved is not None:
+            cam.state = saved
+        else:
+            cam.reset_to_bounds()
         lines = hub.stop_recording()
         self.current_files, self.current_file = files, files[0]
         self.info = modelinfo.collect(self.engine, files, lines)

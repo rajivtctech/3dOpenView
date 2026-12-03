@@ -50,10 +50,15 @@ COMMAND_ONLY_WHERE = {
 }
 
 
+SPECIAL_KEYS = ("--define", "--reset")
+
+
 def setting_mode(s: catalogue.Setting) -> str:
-    """'engine', 'live', 'action' or 'command' — how a change takes effect."""
+    """'engine', 'live', 'action', 'command' or 'special' — how a change takes effect."""
     if s.libf3d:
         return "engine"
+    if s.key in SPECIAL_KEYS:
+        return "special"
     if s.key in ACTION_KEYS:
         return "action"
     if s.key in LIVE_KEYS:
@@ -106,6 +111,7 @@ class Controller(QObject):
         super().__init__(parent)
         self.vp = viewport
         self.cli: dict[str, object] = {}       # CLI-only settings the user set
+        self._batch: dict | None = None        # set while applying many values at once
         self.by_key = {s.key: s for s in catalogue.settings()}
         self.watcher = QFileSystemWatcher(self)
         self.watcher.fileChanged.connect(self._file_changed)
@@ -185,23 +191,145 @@ class Controller(QObject):
     # --- writing -------------------------------------------------------------------------
     def apply(self, key: str, value) -> bool:
         s = self.by_key[key]
-        mode = setting_mode(s)
         try:
-            if mode == "action":
-                self._action(s)
-                return True
-            if value is UNSET:
-                self.reset(key)
-                return True
-            if mode == "engine":
-                ok = self._apply_engine(s, value)
-            else:
-                ok = self._apply_cli(s, value, live=(mode == "live"))
+            ok = self._apply_one(s, value)
         except (eng.InvalidValue, ValueError) as exc:
             self.error.emit(s.label, str(exc))
             ok = False
         self.changed.emit()
         return ok
+
+    def _apply_one(self, s, value) -> bool:
+        """Apply without reporting: raises InvalidValue/ValueError on a bad value."""
+        mode = setting_mode(s)
+        if mode == "special":
+            raise ValueError("-D/-R name libf3d options directly; every one of them has its "
+                             "own control here, and pasted commands may use -D/-R freely.")
+        if mode == "action":
+            self._action(s)
+            return True
+        if value is UNSET:
+            self.reset(s.key)
+            return True
+        if mode == "engine":
+            return self._apply_engine(s, value)
+        return self._apply_cli(s, value, live=(mode == "live"))
+
+    # --- batches (pasted commands, config files, presets) ---------------------------------
+    def _reload(self, keep_camera: bool = True):
+        if self._batch is not None:
+            self._batch["reload"] = True
+            self._batch["keep_camera"] &= keep_camera
+        else:
+            self.vp.reload(keep_camera=keep_camera)
+
+    def _set_up(self, up: str):
+        if self._batch is not None:
+            self.vp.up = up
+            self._batch["reload"] = True
+            self._batch["keep_camera"] = False
+        else:
+            self.vp.set_up(up)
+
+    def reset_all(self, to: str = "f3d"):
+        """Every setting back to F3D's defaults (to='f3d', what a command is written
+        against) or to 3dOpenView's starting values (to='app')."""
+        if self.engine:
+            o = self.engine.options
+            for s in self.by_key.values():
+                if not s.libf3d or s.key == "ui.filename_info":
+                    continue
+                want = self.app_default(s) if to == "app" else (
+                    None if s.optional else s.default)
+                if want is None:
+                    if o.has_value(s.key):
+                        o.remove_value(s.key)
+                elif s.key == "scene.up_direction" or (to == "app" and s.key in eng.APP_DEFAULTS):
+                    o[s.key] = want
+                else:
+                    o.reset(s.key)
+            self.vp.up = format_value("direction", o["scene.up_direction"])
+        self.cli.clear()
+
+    def apply_values(self, items, base: str = "f3d", resets=()) -> list[str]:
+        """Apply (key, value) pairs as one change on top of `base` defaults ('f3d', 'app'
+        or None to keep the current state). Returns the problems, one line each; the file
+        is reloaded at most once."""
+        problems = []
+        self._batch = {"reload": True, "keep_camera": False} if base else \
+            {"reload": False, "keep_camera": True}
+        try:
+            if base:
+                self.reset_all(base)
+            if not self.engine and any(self.by_key.get(k) and self.by_key[k].libf3d
+                                       for k, _ in items):
+                problems.append("The 3D view has not started yet, so F3D options were not "
+                                "applied; try again once it shows.")
+            for key, value in items:
+                s = self.by_key.get(key)
+                if s is None:
+                    problems.append(f"{key}: not a setting F3D {catalogue.f3d_facts()['f3d_version']} has")
+                    continue
+                if setting_mode(s) in ("action", "special"):
+                    continue
+                try:
+                    self._apply_one(s, value)
+                except (eng.InvalidValue, ValueError) as exc:
+                    problems.append(f"{s.cli_flag or s.key}: {exc}")
+            for name in resets:
+                s = self.by_key[name]
+                o = self.engine.options
+                if s.optional or s.default is None:
+                    if o.has_value(name):
+                        o.remove_value(name)
+                else:
+                    o.reset(name)
+            batch = self._batch
+        finally:
+            self._batch = None
+        if self.engine:
+            self.vp.up = format_value("direction", self.engine.options["scene.up_direction"])
+        reloading = batch["reload"] and bool(self.vp.current_files)
+        if reloading:  # camera and animation time are re-applied after the load
+            self.vp.reload(keep_camera=batch["keep_camera"])
+        elif self.camera_settings_active():
+            self.apply_camera()
+        for key in ("--frame-rate", "--watch", "--verbose", "--load-plugins"):
+            self._live(key)  # also undoes ones the new state no longer has
+        if not reloading:
+            self._apply_animation_time()
+        self.vp.update()
+        self.changed.emit()
+        return problems
+
+    def apply_blocks(self, blocks, base: str | None = "f3d", keep=()) -> list[str]:
+        """Apply settings-file blocks that match the current file (SPEC F-5, F-8), on top
+        of F3D's defaults as `f3d --config` would. The Up direction is kept unless the
+        file sets one (it follows the file type, SPEC F-2a); so are the settings in `keep`
+        (a preset keeps the camera and other model-specific settings)."""
+        from . import config
+        items, problems = config.block_items(blocks, self.vp.current_file)
+        given = {k for k, _ in items}
+        kept = []
+        for key in ("scene.up_direction", *keep):
+            s = self.by_key.get(key)
+            if s is None or key in given or not self.differs_from_f3d(s):
+                continue
+            kept.append((key, self.value(s)))  # engine values / stored CLI values as they are
+        return problems + self.apply_values(kept + items, base=base)
+
+    def apply_command(self, text: str, cwd: str | None = None):
+        """Load the state an `f3d …` command describes (SPEC F-4). Returns (problems,
+        files); files are made absolute against cwd. Nothing is dropped silently."""
+        from . import cmdline
+        parsed = cmdline.parse(text)
+        problems = list(parsed.problems)
+        problems += [f"{a}: an action, not a setting (use the Help menu)" for a in parsed.actions]
+        items = [(k, Text(v)) for k, v in parsed.values]
+        problems += self.apply_values(items, base="f3d", resets=parsed.resets)
+        base = Path(cwd) if cwd else Path.cwd()
+        files = [str(f if Path(f).is_absolute() else base / f) for f in parsed.files]
+        return problems, files
 
     def _apply_engine(self, s, value) -> bool:
         if not self.engine:
@@ -213,17 +341,27 @@ class Controller(QObject):
                 raise eng.InvalidValue(f"F3D has no reader called {name!r}. Choose one of the "
                                        f"listed readers ({len(names)} in this build).")
         if isinstance(value, Text):
+            o = self.engine.options
+            before = o[s.key] if o.has_value(s.key) else None
             ok = self.engine.interactor.trigger_command(
                 f"set {s.key} {quote_for_command(value.text)}")
             if not ok:
                 raise ValueError(f"F3D could not read {value.text!r} as a {s.type}.")
+            try:  # F3D parsed it; now check the result as for any other value
+                eng.validate(s.key, o[s.key])
+            except eng.InvalidValue:
+                if before is None:
+                    o.remove_value(s.key)
+                else:
+                    o[s.key] = before
+                raise
         else:
             eng.set_option(self.engine, s.key, value)
         if s.key == "scene.up_direction":
-            self.vp.set_up(format_value("direction", self.engine.options[s.key]))
+            self._set_up(format_value("direction", self.engine.options[s.key]))
         if eng.needs_reload(s):
             # a file camera chosen by scene.camera.* must not be overridden by the view
-            self.vp.reload(keep_camera=not s.key.startswith("scene.camera."))
+            self._reload(keep_camera=not s.key.startswith("scene.camera."))
             self.message.emit(f"{s.label}: file reloaded to apply")
         self.vp.update()
         return True
@@ -238,6 +376,15 @@ class Controller(QObject):
 
     def _coerce_text(self, s, text: str):
         t = s.type.lower()
+        if t == "bool":
+            low = text.strip().lower()
+            if low in ("true", "1", "yes", "on"):
+                return True
+            if low in ("false", "0", "no", "off"):
+                return False
+            raise ValueError(f"{text!r} is not true or false")
+        if s.enum and text not in s.enum:
+            raise ValueError(f"must be one of {', '.join(s.enum)}; got {text!r}")
         if t == "int":
             return int(text)
         if t in ("double", "ratio"):
@@ -258,7 +405,7 @@ class Controller(QObject):
                 want = self.app_default(s)
                 if key == "scene.up_direction":
                     o[key] = want
-                    self.vp.set_up(format_value("direction", want))
+                    self._set_up(format_value("direction", want))
                 elif key == "ui.filename_info":
                     o[key] = want
                 elif key in eng.APP_DEFAULTS:
@@ -274,11 +421,11 @@ class Controller(QObject):
                             and not eng.needs_reload(s):
                         # libf3d leaves the last value on the actor when an option is
                         # unset; reloading brings back the model's own value
-                        self.vp.reload()
+                        self._reload()
                 else:
                     o.reset(key)
                 if eng.needs_reload(s):
-                    self.vp.reload(keep_camera=not key.startswith("scene.camera."))
+                    self._reload(keep_camera=not key.startswith("scene.camera."))
                 self.vp.update()
         else:
             self.cli.pop(key, None)
@@ -317,14 +464,15 @@ class Controller(QObject):
         def op():
             cam = self.engine.window.camera
             cam.reset_to_bounds()
-            if "--camera-zoom-factor" in c:
-                cam.zoom(float(c["--camera-zoom-factor"]))
             if "--camera-direction" in c and "--camera-position" not in c:
                 d = parse_direction(str(c["--camera-direction"]))
                 norm = math.sqrt(sum(v * v for v in d)) or 1.0
                 fp, pos = cam.focal_point, cam.position
                 dist = math.dist(fp, pos)
                 cam.position = tuple(f - v / norm * dist for f, v in zip(fp, d))
+                cam.reset_to_bounds()  # fit again, now seen from the new direction
+            if "--camera-zoom-factor" in c:
+                cam.zoom(float(c["--camera-zoom-factor"]))
             if "--camera-position" in c:
                 cam.position = tuple(parse_numbers(str(c["--camera-position"]), 3))
             if "--camera-focal-point" in c:
@@ -460,7 +608,7 @@ class Controller(QObject):
         """The f3d command reproducing the current state (SPEC F-4, 5.2)."""
         args = ["f3d"]
         for s in catalogue.settings():
-            if setting_mode(s) == "action" or not self.differs_from_f3d(s):
+            if setting_mode(s) in ("action", "special") or not self.differs_from_f3d(s):
                 continue
             v = self.value(s)
             flag = s.cli_flag
